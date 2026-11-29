@@ -415,6 +415,9 @@ $result = getPagesListPaginated(1, 25);
 | `render_head_start` | action | В `<head>` (до SEO) | — |
 | `render_head_end` | action | В `<head>` (перед `</head>`) | — |
 | `render_body_end` | action | Перед `</body>` | — |
+| `render_header_actions` | action | В шапке сайта, перед контролами (тема/бургер) | — |
+| `render_header_mobile_menu` | action | В бургер-меню, после пунктов меню | — |
+| `render_header_end` | action | В шапке сайта, перед `</header>` | — |
 | `after_file_upload` | action | После загрузки файла (проводник / медиа) | `$filePath` |
 | `admin_login_success` | action | После успешного входа в админку | `$userIp` |
 | `plugin_before_toggle` | action | Перед вкл/выкл плагина | `$id`, `$active` |

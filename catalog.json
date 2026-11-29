@@ -1,6 +1,6 @@
 {
     "core": {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "download_url": "https:\/\/github.com\/AlekSSLab\/alpin-cms\/releases\/latest"
     },
     "extensions": {
@@ -323,6 +323,14 @@
             "version": "1.0.4",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_scheduler.zip",
             "sha256": "c1fd798d29d342a40ac1a804b3a671a1729ddb5d6f126b94a2879b728945db84"
+        },
+        "search": {
+            "type": "plugin",
+            "name": "Поиск по сайту",
+            "description": "Индекс опубликованных страниц, страница результатов \/search и модуль поиска для сайта",
+            "version": "1.0.0",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_search.zip",
+            "sha256": "68400f4e266704a5699df6fc41bb3596ada8ff399c6560b42185749c57484023"
         },
         "seo-tools": {
             "type": "plugin",

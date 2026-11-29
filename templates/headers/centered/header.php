@@ -50,6 +50,9 @@ $hasContacts = !empty($phone) || !empty($email);
                 <?php endif; ?>
             </a>
 
+            <!-- Область действий плагинов в шапке (поиск, корзина, язык) -->
+            <?php do_action('render_header_actions'); ?>
+
             <!-- Переключатель темы и бургер (справа) -->
             <div class="ml-auto flex items-center gap-2">
                 <?php if (!empty($settings['theme_toggle_enabled'])): ?>
@@ -88,7 +91,9 @@ $hasContacts = !empty($phone) || !empty($email);
                 <div class="relative z-10 bg-white border-b border-slate-100 shadow-xl py-4 px-6 flex flex-col max-h-[80vh] overflow-y-auto w-full animate-fade-in space-y-2">
                     
                     <?php echo $burgerMenuHTML; ?>
-                    
+
+                    <?php do_action('render_header_mobile_menu'); ?>
+
                     <?php if ($hasContacts): ?>
                     <div class="mt-2 pt-4 border-t border-slate-100 flex flex-col gap-2">
                         <?php if (!empty($phone)): ?>
@@ -114,4 +119,6 @@ $hasContacts = !empty($phone) || !empty($email);
             </div>
         </div>
     <?php endif; ?>
+
+    <?php do_action('render_header_end'); ?>
 </header>
