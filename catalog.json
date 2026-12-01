@@ -328,9 +328,9 @@
             "type": "plugin",
             "name": "Поиск по сайту",
             "description": "Индекс опубликованных страниц, страница результатов \/search и модуль поиска для сайта",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_search.zip",
-            "sha256": "df26a5528cb5c9d38d9826fb804481eb5dc10d3307ec60b236bf734607f5137e"
+            "sha256": "72d1779c991d62a93a942b1c6e2e4c41fdca179488418832d83f5b6dc5027112"
         },
         "seo-tools": {
             "type": "plugin",
