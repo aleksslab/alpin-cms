@@ -285,7 +285,19 @@ $themeDark = getThemePalette($settingsData, 'dark');
 
 ### `getModulesData(): array`
 
-**Читает** `config/data/modules.json` (**список модулей**).
+**Читает** `config/data/modules.json` (**список модулей**) **и пропускает его через фильтр** `modules_data`.
+
+Фильтр получает массив реестра и возвращает его же — так плагин **может добавить
+свой модуль, не записывая файл**:
+
+```php
+add_filter('modules_data', function ($modules) {
+    $modules['my-module'] = [/* name, icon, description, has_settings, version, author */];
+    return $modules;
+});
+```
+
+Запись живёт, только пока плагин активен: файл реестра остаётся неизменным.
 
 ---
 

@@ -212,15 +212,23 @@ function getData(string $fileName, bool $refresh = false): array {
 
 /**
  * Загружает список модулей из config/data/modules.json
+ *
+ * Список пропускается через фильтр `modules_data`: плагин может отдать свой
+ * модуль, не записывая его в общий реестр. Иначе файл в репозитории менялся бы
+ * при каждой правке плагина и попадал в чужие диффы.
+ *
  * @return array
  */
 function getModulesData(): array {
     $path = APP_ROOT . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . 'modules.json';
+
     if (!file_exists($path)) {
-        return [];
+        $data = [];
+    } else {
+        $data = json_decode(file_get_contents($path), true) ?? [];
     }
-    $data = json_decode(file_get_contents($path), true);
-    return $data ?? [];
+
+    return apply_filters('modules_data', $data);
 }
 
 /**

@@ -356,9 +356,35 @@ add_filter('page_title', function($title, $page) {
 |--------|------------------|-----------|
 | `page_title` | Заголовок страницы | `$title`, `$page` |
 | `save_settings_data` | Массив настроек перед сохранением | `$newSettings` |
+| `modules_data` | Реестр модулей из `config/data/modules.json` — плагин добавляет свой модуль, не записывая файл | `$modules` |
 | `page_scheduling_enabled` | Включает планирование публикации: статус «По расписанию» и поля дат в редакторе. По умолчанию `false` | `$enabled` |
 | `trash_enabled` | Включает корзину для страниц и меню. По умолчанию `false` | `$enabled` |
 | `preview_enabled` | Включает предпросмотр: `?preview=`, блок в редакторе и кнопку конструктора. По умолчанию `false` | `$enabled` |
+
+### Свой модуль из плагина
+
+Модуль контента, который поставляет плагин, регистрируется фильтром
+`modules_data` — файл реестра остаётся нетронутым:
+
+```php
+add_filter('modules_data', function ($modules) {
+    $modules['my-module'] = [
+        'name'         => 'Мой модуль',
+        'icon'         => 'icon-box',
+        'description'  => 'Описание',
+        'has_settings' => true,
+        'auto_unpack'  => false,
+        'version'      => '1.0.0',
+        'author'       => 'Вы',
+    ];
+
+    return $modules;
+});
+```
+
+Запись видна, пока плагин активен, и пропадает после выключения. Код модуля
+(`config/modules/{id}/`, `modules/{id}.php`) плагин копирует сам при загрузке.
+Подробнее — [MODULES.md](MODULES.md), раздел «Модуль из плагина».
 
 ### Корзина
 
