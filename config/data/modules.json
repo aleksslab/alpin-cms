@@ -217,14 +217,5 @@
         "auto_unpack": false,
         "version": "1.0.1",
         "author": "AlekSSLab"
-    },
-    "search": {
-        "name": "Поиск",
-        "icon": "icon-search",
-        "description": "Строка или иконка поиска по сайту",
-        "has_settings": true,
-        "auto_unpack": false,
-        "version": "1.0.0",
-        "author": "AlekSSLab"
     }
 }
