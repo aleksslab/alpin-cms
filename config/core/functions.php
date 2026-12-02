@@ -228,7 +228,10 @@ function getModulesData(): array {
         $data = json_decode(file_get_contents($path), true) ?? [];
     }
 
-    return apply_filters('modules_data', $data);
+    $filtered = apply_filters('modules_data', $data);
+
+    // Сторонний плагин мог вернуть не массив — не роняем конструктор.
+    return is_array($filtered) ? $filtered : $data;
 }
 
 /**

@@ -27,6 +27,13 @@ function handle_admin_ajax_actions(): void {
         exit;
     }
 
+    // --- ПОИСК ПО АДМИНКЕ (Ctrl+K) ---
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'admin_search') {
+        require_once __DIR__ . '/admin_search.php';
+        handle_admin_search();
+        exit;
+    }
+
     // --- ПОЧТА: ТЕСТОВОЕ ПИСЬМО ---
     if (isset($_GET['ajax']) && $_GET['ajax'] === 'mail_test' && isset($_GET['tab']) && $_GET['tab'] === 'config_vars') {
         header('Content-Type: application/json; charset=utf-8');

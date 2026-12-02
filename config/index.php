@@ -216,6 +216,12 @@ if ($isAuth) {
                 </div>
             </div>
             <div class="flex items-center gap-3">
+                <!-- Поиск по админке (Ctrl+K) -->
+                <button type="button" id="js-admin-search-trigger" class="h-10 px-3 border border-slate-200 rounded-xl flex items-center gap-2 text-slate-500 bg-white hover:bg-slate-50 transition-all cursor-pointer" title="Поиск по админке (Ctrl+K)" aria-label="Поиск по админке">
+                    <span class="icon-search text-lg"></span>
+                    <span class="hidden lg:inline text-sm font-bold">Поиск</span>
+                    <span class="hidden lg:inline text-[10px] font-bold text-slate-400 bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5">Ctrl K</span>
+                </button>
                 <!-- Уведомление об обновлениях (хук для плагинов) -->
                 <?php do_action('admin_header_notifications'); ?>
                 <!-- Переключатель темы -->
@@ -229,6 +235,23 @@ if ($isAuth) {
                 </a>
             </div>
         </header>
+
+        <!-- ПОИСК ПО АДМИНКЕ (Ctrl+K) -->
+        <div id="js-admin-search" class="fixed inset-0 z-[60] hidden items-start justify-center bg-slate-900/50 px-4 pt-[10vh]" role="dialog" aria-modal="true" aria-labelledby="js-admin-search-title">
+            <div class="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden">
+                <h2 id="js-admin-search-title" class="sr-only">Поиск по админке</h2>
+                <div class="flex items-center gap-3 px-5 border-b border-slate-100">
+                    <span class="icon-search text-slate-400 text-lg"></span>
+                    <input type="text" id="js-admin-search-input" class="flex-1 h-14 bg-transparent text-slate-800 placeholder-slate-400 outline-none text-base" placeholder="Страница или вкладка…" autocomplete="off" spellcheck="false" aria-label="Поиск по страницам и вкладкам">
+                    <kbd class="hidden sm:inline-block text-[10px] font-bold text-slate-400 bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5">Esc</kbd>
+                </div>
+                <div id="js-admin-search-results" class="max-h-[60vh] overflow-y-auto p-2"></div>
+                <div class="px-5 py-3 border-t border-slate-100 text-[11px] text-slate-400 flex items-center gap-4">
+                    <span><span class="font-bold">↑</span> <span class="font-bold">↓</span> — выбор</span>
+                    <span><span class="font-bold">Enter</span> — открыть</span>
+                </div>
+            </div>
+        </div>
 
         <?php echo renderSessionNotice($sessionLifetime); ?>
 

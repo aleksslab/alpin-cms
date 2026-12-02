@@ -628,6 +628,292 @@
         window.setInterval(updateCountdown, 1000);
     }
 
+    // ===== 9. ПОИСК ПО АДМИНКЕ (Ctrl+K) =====
+    function initAdminSearch() {
+        var trigger = document.getElementById('js-admin-search-trigger');
+        var modal = document.getElementById('js-admin-search');
+        var input = document.getElementById('js-admin-search-input');
+        var results = document.getElementById('js-admin-search-results');
+
+        if (!trigger || !modal || !input || !results) {
+            return;
+        }
+
+        var items = [];
+        var activeIndex = -1;
+        var requestSeq = 0;
+        var timer = null;
+        var lastQuery = '';
+
+        function isOpen() {
+            return !modal.classList.contains('hidden');
+        }
+
+        function open() {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            input.value = '';
+            lastQuery = '';
+            items = [];
+            activeIndex = -1;
+            renderMessage('Введите хотя бы 2 символа');
+            window.setTimeout(function() {
+                input.focus();
+            }, 30);
+        }
+
+        function close() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            // Ответы в полёте больше не нужны.
+            requestSeq++;
+            if (timer) {
+                window.clearTimeout(timer);
+                timer = null;
+            }
+        }
+
+        function renderMessage(text) {
+            results.innerHTML = '';
+            activeIndex = -1;
+            var box = document.createElement('div');
+            box.className = 'px-4 py-8 text-center text-sm text-slate-400';
+            box.textContent = text;
+            results.appendChild(box);
+        }
+
+        function statusLabel(status) {
+            if (status === 'published') {
+                return 'Опубликована';
+            }
+            if (status === 'draft') {
+                return 'Черновик';
+            }
+            return status;
+        }
+
+        function getLinks() {
+            return results.querySelectorAll('.js-admin-search-item');
+        }
+
+        function setActive(index) {
+            var links = getLinks();
+
+            if (!links.length) {
+                activeIndex = -1;
+                return;
+            }
+
+            if (index < 0) {
+                index = links.length - 1;
+            }
+            if (index >= links.length) {
+                index = 0;
+            }
+
+            for (var i = 0; i < links.length; i++) {
+                links[i].classList.remove('bg-slate-100');
+            }
+
+            activeIndex = index;
+            links[activeIndex].classList.add('bg-slate-100');
+            links[activeIndex].scrollIntoView({ block: 'nearest' });
+        }
+
+        function move(delta) {
+            if (!getLinks().length) {
+                return;
+            }
+            setActive(activeIndex + delta);
+        }
+
+        function renderItems() {
+            results.innerHTML = '';
+            activeIndex = -1;
+
+            if (!items.length) {
+                renderMessage('Ничего не найдено');
+                return;
+            }
+
+            var groups = [
+                { type: 'page', title: 'Страницы' },
+                { type: 'tab', title: 'Вкладки' }
+            ];
+            var index = 0;
+
+            groups.forEach(function(group) {
+                var groupItems = items.filter(function(item) {
+                    return item.type === group.type;
+                });
+
+                if (!groupItems.length) {
+                    return;
+                }
+
+                var header = document.createElement('div');
+                header.className = 'px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400';
+                header.textContent = group.title;
+                results.appendChild(header);
+
+                groupItems.forEach(function(item) {
+                    var link = document.createElement('a');
+                    link.href = item.url;
+                    link.className = 'js-admin-search-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition-colors';
+                    link.setAttribute('data-index', String(index));
+                    index++;
+
+                    var icon = document.createElement('span');
+                    icon.className = (item.icon || 'icon-file-text') + ' text-base text-slate-400';
+                    link.appendChild(icon);
+
+                    var text = document.createElement('span');
+                    text.className = 'min-w-0 flex-1';
+
+                    var title = document.createElement('span');
+                    title.className = 'block text-sm font-bold text-slate-700 truncate';
+                    title.textContent = item.title;
+                    text.appendChild(title);
+
+                    var subtitle = document.createElement('span');
+                    subtitle.className = 'block text-xs text-slate-400 truncate';
+                    subtitle.textContent = item.subtitle || '';
+                    text.appendChild(subtitle);
+
+                    link.appendChild(text);
+
+                    if (item.type === 'page' && item.status) {
+                        var badge = document.createElement('span');
+                        var published = item.status === 'published';
+                        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full border ' + (published
+                            ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
+                            : 'bg-amber-50 text-amber-600 border-amber-100');
+                        badge.textContent = statusLabel(item.status);
+                        link.appendChild(badge);
+                    }
+
+                    results.appendChild(link);
+                });
+            });
+
+            setActive(0);
+        }
+
+        function search(query) {
+            var seq = ++requestSeq;
+
+            fetch('index.php?ajax=admin_search&q=' + encodeURIComponent(query), {
+                headers: { 'Accept': 'application/json' },
+                credentials: 'same-origin'
+            }).then(function(response) {
+                return response.json();
+            }).then(function(data) {
+                if (seq !== requestSeq) {
+                    return;
+                }
+
+                if (!data || !data.ok) {
+                    renderMessage('Не удалось выполнить поиск');
+                    return;
+                }
+
+                items = data.items || [];
+                renderItems();
+            }).catch(function() {
+                if (seq !== requestSeq) {
+                    return;
+                }
+
+                items = [];
+                renderMessage('Не удалось выполнить поиск');
+            });
+        }
+
+        input.addEventListener('input', function() {
+            var query = input.value.trim();
+
+            if (timer) {
+                window.clearTimeout(timer);
+                timer = null;
+            }
+
+            if (query.length < 2) {
+                requestSeq++;
+                items = [];
+                lastQuery = '';
+                renderMessage(query === '' ? 'Введите хотя бы 2 символа' : 'Введите ещё 1 символ');
+                return;
+            }
+
+            if (query === lastQuery) {
+                return;
+            }
+            lastQuery = query;
+
+            timer = window.setTimeout(function() {
+                search(query);
+            }, 160);
+        });
+
+        input.addEventListener('keydown', function(event) {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                move(1);
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                move(-1);
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                var links = getLinks();
+                if (activeIndex >= 0 && links[activeIndex]) {
+                    window.location.href = links[activeIndex].getAttribute('href');
+                }
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                close();
+            }
+        });
+
+        trigger.addEventListener('click', function() {
+            open();
+        });
+
+        modal.addEventListener('click', function(event) {
+            if (event.target === modal) {
+                close();
+            }
+        });
+
+        results.addEventListener('mousemove', function(event) {
+            var link = event.target.closest ? event.target.closest('.js-admin-search-item') : null;
+
+            if (!link) {
+                return;
+            }
+
+            var index = parseInt(link.getAttribute('data-index'), 10);
+            if (!isNaN(index) && index !== activeIndex) {
+                setActive(index);
+            }
+        });
+
+        document.addEventListener('keydown', function(event) {
+            if ((event.ctrlKey || event.metaKey) && (event.key === 'k' || event.key === 'K')) {
+                event.preventDefault();
+                if (isOpen()) {
+                    input.focus();
+                } else {
+                    open();
+                }
+                return;
+            }
+
+            if (event.key === 'Escape' && isOpen()) {
+                close();
+            }
+        });
+    }
+
     // ===== ИНИЦИАЛИЗАЦИЯ =====
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() {
@@ -639,6 +925,7 @@
             initSidebarCollapse();
             initThemeToggle();
             initSessionTimer();
+            initAdminSearch();
         });
     } else {
         initLoginToggle();
@@ -649,6 +936,7 @@
         initSidebarCollapse();
         initThemeToggle();
         initSessionTimer();
+        initAdminSearch();
     }
 
 })();
