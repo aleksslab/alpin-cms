@@ -93,7 +93,7 @@ config/
 │   ├── virtual_crons.php  # Виртуальные кроны (задачи плагинов, публикация)
 │   ├── admin_actions.php  # Обработка POST-запросов админки
 │   ├── admin_ajax.php     # Обработка GET/AJAX-запросов админки
-│   ├── admin_search.php   # Поиск по админке (страницы и вкладки, AJAX)
+│   ├── admin_search.php   # Поиск по админке (страницы, настройки, действия, вкладки)
 │   ├── admin_menu.php     # Формирование вкладок сайдбара (включая плагины)
 │   ├── admin_auth.php     # Авторизация, brute-force
 │   ├── admin_controller.php  # ЗАПИСЬ + логика
@@ -563,16 +563,32 @@ if (file_exists($adminModuleFile)) {
 
 | Файл | Назначение |
 |------|-----------|
-| `core/admin_search.php` | `admin_search_items()`, `handle_admin_search()` — оценка и выдача |
+| `core/admin_search.php` | `admin_search_items()`, `handle_admin_search()` — сбор, оценка и выдача |
 | `core/admin_ajax.php` | маршрут `ajax=admin_search` |
-| `js/main.js` | `initAdminSearch()` — открытие, debounce, клавиатура, рендер |
+| `js/main.js` | `initAdminSearch()` — открытие, debounce, клавиатура, подсветка, недавние |
 | `config/index.php` | кнопка в шапке и разметка модалки |
+| `modules/config_vars.php` | обёртки `id="section-{id}"` для якорей настроек |
+| `js/config_vars.js` | `openSectionFromHash()` — раскрытие секции по `#section-...` |
 
-- Ищутся страницы (`data/pages/*.json`) по заголовку, slug и ID и вкладки
-  `get_admin_tabs()`, включая вкладки плагинов.
+- Ищутся страницы (`data/pages/*.json`) по заголовку, slug, ID и тексту блоков;
+  секции настроек (`settings.json`, `get_plugin_sections()`) — по названию, ID
+  и ключевым словам; быстрые действия и вкладки `get_admin_tabs()`.
+- Текст страницы собирается рекурсивно из `rows`, технические ключи (`class`,
+  `src`, `style`, `icon`, `url` и подобные) пропускаются, HTML срезается,
+  объём ограничен 20 000 символов. Совпадение в тексте даёт сниппет.
 - Точное совпадение выше начала строки, начало — выше вхождения; при равном
-  балле страницы идут перед вкладками, затем по алфавиту. Лимит — 12.
+  балле порядок: страницы, настройки, действия, вкладки, затем по алфавиту.
+  Лимит — 15.
+- Скрытые секции настроек (`config_sections_hidden`) в выдачу не попадают.
+  Ссылка на секцию — `?tab=config_vars#section-{id}`, `config_vars.js`
+  раскрывает аккордеон и прокручивает к нему.
+- Действия только ведут на страницы (`pages&action=create`, `menu&action=create`,
+  открытие сайта) и ничего не выполняют: AJAX остаётся read-only.
+- Недавние элементы (до 6) хранятся в `localStorage` под ключом
+  `alpin_admin_search_recent` и показываются при пустом поле.
 - Запрос обрезается до 100 символов, ответ — JSON с `JSON_UNESCAPED_UNICODE`.
+- Расширение: фильтры `admin_search_items` (все элементы) и
+  `admin_search_actions` (быстрые действия).
 
 ---
 

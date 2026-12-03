@@ -129,21 +129,20 @@ $token = $_SESSION['csrf_token'] ?? '';
             $allSectionIds = $ordered;
         }
         
-        // 5. Выводим
+        // 5. Выводим. Обёртка даёт якорь для поиска по админке.
         foreach ($allSectionIds as $sectionId) {
             if (in_array($sectionId, $hiddenSections)) {
                 continue;
             }
-            
+
+            echo '<div id="section-' . e($sectionId) . '" class="settings-section-anchor">';
+
             // Ядро
             $sectionFile = __DIR__ . '/config_vars/' . $sectionId . '.php';
             if (file_exists($sectionFile)) {
                 include $sectionFile;
-                continue;
-            }
-            
-            // Плагины
-            if (isset($sectionsPlugins[$sectionId])) {
+            } elseif (isset($sectionsPlugins[$sectionId])) {
+                // Плагины
                 $plugin = $sectionsPlugins[$sectionId];
                 $pluginFile = PLUGINS_DIR . '/' . $sectionId . '/admin-section.php';
                 if (file_exists($pluginFile)) {
@@ -152,6 +151,8 @@ $token = $_SESSION['csrf_token'] ?? '';
                     call_user_func($plugin['callback']);
                 }
             }
+
+            echo '</div>';
         }
         ?>
         

@@ -242,7 +242,7 @@ if ($isAuth) {
                 <h2 id="js-admin-search-title" class="sr-only">Поиск по админке</h2>
                 <div class="flex items-center gap-3 px-5 border-b border-slate-100">
                     <span class="icon-search text-slate-400 text-lg"></span>
-                    <input type="text" id="js-admin-search-input" class="flex-1 h-14 bg-transparent text-slate-800 placeholder-slate-400 outline-none text-base" placeholder="Страница или вкладка…" autocomplete="off" spellcheck="false" aria-label="Поиск по страницам и вкладкам">
+                    <input type="text" id="js-admin-search-input" class="flex-1 h-14 bg-transparent text-slate-800 placeholder-slate-400 outline-none text-base" placeholder="Страница, настройка или действие…" autocomplete="off" spellcheck="false" aria-label="Поиск по страницам, настройкам и действиям">
                     <kbd class="hidden sm:inline-block text-[10px] font-bold text-slate-400 bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5">Esc</kbd>
                 </div>
                 <div id="js-admin-search-results" class="max-h-[60vh] overflow-y-auto p-2"></div>

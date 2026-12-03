@@ -623,6 +623,34 @@
         }
     };
 
+    // ===== ОТКРЫТИЕ СЕКЦИИ ИЗ ПОИСКА ПО АДМИНКЕ =====
+    // Ссылка вида ?tab=config_vars#section-cache раскрывает нужный аккордеон.
+    function openSectionFromHash() {
+        var match = /^#section-([a-z0-9_-]+)$/i.exec(window.location.hash || '');
+        if (!match) {
+            return;
+        }
+
+        var anchor = document.getElementById('section-' + match[1]);
+        if (!anchor) {
+            return;
+        }
+
+        var header = anchor.querySelector('.section-header');
+        if (!header) {
+            return;
+        }
+
+        var content = header.nextElementSibling;
+        if (content && content.classList.contains('hidden')) {
+            window.toggleSection(header);
+        }
+
+        anchor.scrollIntoView({ block: 'start' });
+    }
+
+    window.addEventListener('hashchange', openSectionFromHash);
+
     // ===== ИНИЦИАЛИЗАЦИЯ =====
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() {
@@ -631,6 +659,7 @@
             initColorPickers();
             initMinifyStatsVisibility();
             initMinifyExceptions();
+            openSectionFromHash();
         });
     } else {
         initSocials();
@@ -638,6 +667,7 @@
         initColorPickers();
         initMinifyStatsVisibility();
         initMinifyExceptions();
+        openSectionFromHash();
     }
 
 })();

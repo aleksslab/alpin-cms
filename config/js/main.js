@@ -639,14 +639,83 @@
             return;
         }
 
+        var RECENT_KEY = 'alpin_admin_search_recent';
+        var RECENT_LIMIT = 6;
+
         var items = [];
         var activeIndex = -1;
         var requestSeq = 0;
         var timer = null;
         var lastQuery = '';
+        var currentQuery = '';
 
         function isOpen() {
             return !modal.classList.contains('hidden');
+        }
+
+        function readRecent() {
+            try {
+                var raw = window.localStorage.getItem(RECENT_KEY);
+                var list = raw ? JSON.parse(raw) : [];
+
+                if (!Array.isArray(list)) {
+                    return [];
+                }
+
+                return list.filter(function(entry) {
+                    return entry && typeof entry === 'object' && entry.url && entry.title;
+                });
+            } catch (error) {
+                return [];
+            }
+        }
+
+        function writeRecent(list) {
+            try {
+                window.localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+            } catch (error) {
+                // Приватный режим или переполненное хранилище: поиск работает без истории.
+            }
+        }
+
+        function remember(item) {
+            if (!item || !item.url || !item.title) {
+                return;
+            }
+
+            var list = readRecent().filter(function (entry) {
+                return entry && entry.url !== item.url;
+            });
+
+            list.unshift({
+                type: item.type || 'page',
+                title: item.title,
+                subtitle: item.subtitle || '',
+                snippet: '',
+                url: item.url,
+                icon: item.icon || 'icon-file-text',
+                status: item.status || '',
+                target: item.target || ''
+            });
+
+            writeRecent(list.slice(0, RECENT_LIMIT));
+        }
+
+        function clearRecent() {
+            writeRecent([]);
+        }
+
+        function showRecent() {
+            var list = readRecent();
+
+            if (!list.length) {
+                items = [];
+                renderMessage('Введите хотя бы 2 символа');
+                return;
+            }
+
+            items = list;
+            renderList(list, 'Недавние', true);
         }
 
         function open() {
@@ -654,9 +723,10 @@
             modal.classList.add('flex');
             input.value = '';
             lastQuery = '';
+            currentQuery = '';
             items = [];
             activeIndex = -1;
-            renderMessage('Введите хотя бы 2 символа');
+            showRecent();
             window.setTimeout(function() {
                 input.focus();
             }, 30);
@@ -727,23 +797,169 @@
             setActive(activeIndex + delta);
         }
 
-        function renderItems() {
+        // Подсветка совпадения: только текстовые узлы, без innerHTML.
+        function appendHighlight(parent, text, query) {
+            var value = String(text || '');
+            var needle = String(query || '');
+
+            if (!needle) {
+                parent.appendChild(document.createTextNode(value));
+                return;
+            }
+
+            var lowerValue = value.toLowerCase();
+            var lowerNeedle = needle.toLowerCase();
+            var from = 0;
+            var found = lowerValue.indexOf(lowerNeedle);
+
+            if (found === -1) {
+                parent.appendChild(document.createTextNode(value));
+                return;
+            }
+
+            while (found !== -1) {
+                if (found > from) {
+                    parent.appendChild(document.createTextNode(value.slice(from, found)));
+                }
+
+                var mark = document.createElement('mark');
+                mark.className = 'bg-amber-100 text-slate-800 rounded-sm px-0.5';
+                mark.textContent = value.slice(found, found + needle.length);
+                parent.appendChild(mark);
+
+                from = found + needle.length;
+                found = lowerValue.indexOf(lowerNeedle, from);
+            }
+
+            if (from < value.length) {
+                parent.appendChild(document.createTextNode(value.slice(from)));
+            }
+        }
+
+        function appendHeader(title, clearable) {
+            var header = document.createElement('div');
+            header.className = 'flex items-center justify-between px-3 pt-3 pb-1';
+
+            var label = document.createElement('div');
+            label.className = 'text-[10px] font-bold uppercase tracking-wider text-slate-400';
+            label.textContent = title;
+            header.appendChild(label);
+
+            if (clearable) {
+                var clear = document.createElement('button');
+                clear.type = 'button';
+                clear.className = 'js-admin-search-clear text-[10px] font-bold text-slate-400 hover:text-rose-500 transition-colors cursor-pointer';
+                clear.textContent = 'Очистить';
+                header.appendChild(clear);
+            }
+
+            results.appendChild(header);
+        }
+
+        // Ссылка из выдачи или localStorage: опасные схемы не открываем.
+        function safeUrl(url) {
+            var value = String(url || '').trim();
+
+            if (/^(javascript|data|vbscript):/i.test(value)) {
+                return '';
+            }
+
+            return value;
+        }
+
+        function buildItem(item) {
+            var href = safeUrl(item.url);
+
+            if (href === '') {
+                return null;
+            }
+
+            var link = document.createElement('a');
+            link.href = href;
+            link.className = 'js-admin-search-item flex items-start gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition-colors';
+            link.__adminSearchItem = item;
+
+            if (item.target === '_blank') {
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+            }
+
+            var icon = document.createElement('span');
+            icon.className = (item.icon || 'icon-file-text') + ' text-base text-slate-400 mt-0.5';
+            link.appendChild(icon);
+
+            var text = document.createElement('span');
+            text.className = 'min-w-0 flex-1';
+
+            var title = document.createElement('span');
+            title.className = 'block text-sm font-bold text-slate-700 truncate';
+            appendHighlight(title, item.title, currentQuery);
+            text.appendChild(title);
+
+            if (item.subtitle) {
+                var subtitle = document.createElement('span');
+                subtitle.className = 'block text-xs text-slate-400 truncate';
+                appendHighlight(subtitle, item.subtitle, currentQuery);
+                text.appendChild(subtitle);
+            }
+
+            if (item.snippet) {
+                var snippet = document.createElement('span');
+                snippet.className = 'block text-xs text-slate-500 mt-1 line-clamp-2';
+                appendHighlight(snippet, item.snippet, currentQuery);
+                text.appendChild(snippet);
+            }
+
+            link.appendChild(text);
+
+            if (item.type === 'page' && item.status) {
+                var badge = document.createElement('span');
+                var published = item.status === 'published';
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full border ' + (published
+                    ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
+                    : 'bg-amber-50 text-amber-600 border-amber-100');
+                badge.textContent = statusLabel(item.status);
+                link.appendChild(badge);
+            }
+
+            return link;
+        }
+
+        function appendItem(item) {
+            var link = buildItem(item);
+
+            if (link) {
+                results.appendChild(link);
+            }
+        }
+
+        function renderList(list, forcedTitle, clearable) {
             results.innerHTML = '';
             activeIndex = -1;
 
-            if (!items.length) {
+            if (!list.length) {
                 renderMessage('Ничего не найдено');
+                return;
+            }
+
+            if (forcedTitle) {
+                appendHeader(forcedTitle, !!clearable);
+                list.forEach(function(item) {
+                    appendItem(item);
+                });
+                setActive(0);
                 return;
             }
 
             var groups = [
                 { type: 'page', title: 'Страницы' },
+                { type: 'setting', title: 'Настройки' },
+                { type: 'action', title: 'Действия' },
                 { type: 'tab', title: 'Вкладки' }
             ];
-            var index = 0;
 
             groups.forEach(function(group) {
-                var groupItems = items.filter(function(item) {
+                var groupItems = list.filter(function(item) {
                     return item.type === group.type;
                 });
 
@@ -751,48 +967,9 @@
                     return;
                 }
 
-                var header = document.createElement('div');
-                header.className = 'px-3 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400';
-                header.textContent = group.title;
-                results.appendChild(header);
-
+                appendHeader(group.title, false);
                 groupItems.forEach(function(item) {
-                    var link = document.createElement('a');
-                    link.href = item.url;
-                    link.className = 'js-admin-search-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-50 transition-colors';
-                    link.setAttribute('data-index', String(index));
-                    index++;
-
-                    var icon = document.createElement('span');
-                    icon.className = (item.icon || 'icon-file-text') + ' text-base text-slate-400';
-                    link.appendChild(icon);
-
-                    var text = document.createElement('span');
-                    text.className = 'min-w-0 flex-1';
-
-                    var title = document.createElement('span');
-                    title.className = 'block text-sm font-bold text-slate-700 truncate';
-                    title.textContent = item.title;
-                    text.appendChild(title);
-
-                    var subtitle = document.createElement('span');
-                    subtitle.className = 'block text-xs text-slate-400 truncate';
-                    subtitle.textContent = item.subtitle || '';
-                    text.appendChild(subtitle);
-
-                    link.appendChild(text);
-
-                    if (item.type === 'page' && item.status) {
-                        var badge = document.createElement('span');
-                        var published = item.status === 'published';
-                        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full border ' + (published
-                            ? 'bg-emerald-50 text-emerald-600 border-emerald-100'
-                            : 'bg-amber-50 text-amber-600 border-amber-100');
-                        badge.textContent = statusLabel(item.status);
-                        link.appendChild(badge);
-                    }
-
-                    results.appendChild(link);
+                    appendItem(item);
                 });
             });
 
@@ -818,7 +995,7 @@
                 }
 
                 items = data.items || [];
-                renderItems();
+                renderList(items, '', false);
             }).catch(function() {
                 if (seq !== requestSeq) {
                     return;
@@ -831,6 +1008,7 @@
 
         input.addEventListener('input', function() {
             var query = input.value.trim();
+            currentQuery = query;
 
             if (timer) {
                 window.clearTimeout(timer);
@@ -841,7 +1019,13 @@
                 requestSeq++;
                 items = [];
                 lastQuery = '';
-                renderMessage(query === '' ? 'Введите хотя бы 2 символа' : 'Введите ещё 1 символ');
+
+                if (query === '') {
+                    showRecent();
+                } else {
+                    renderMessage('Введите ещё 1 символ');
+                }
+
                 return;
             }
 
@@ -866,7 +1050,8 @@
                 event.preventDefault();
                 var links = getLinks();
                 if (activeIndex >= 0 && links[activeIndex]) {
-                    window.location.href = links[activeIndex].getAttribute('href');
+                    // click, а не location: так работает target="_blank".
+                    links[activeIndex].click();
                 }
             } else if (event.key === 'Escape') {
                 event.preventDefault();
@@ -884,6 +1069,24 @@
             }
         });
 
+        results.addEventListener('click', function(event) {
+            var clear = event.target.closest ? event.target.closest('.js-admin-search-clear') : null;
+
+            if (clear) {
+                event.preventDefault();
+                clearRecent();
+                items = [];
+                showRecent();
+                return;
+            }
+
+            var link = event.target.closest ? event.target.closest('.js-admin-search-item') : null;
+
+            if (link && link.__adminSearchItem) {
+                remember(link.__adminSearchItem);
+            }
+        });
+
         results.addEventListener('mousemove', function(event) {
             var link = event.target.closest ? event.target.closest('.js-admin-search-item') : null;
 
@@ -891,8 +1094,10 @@
                 return;
             }
 
-            var index = parseInt(link.getAttribute('data-index'), 10);
-            if (!isNaN(index) && index !== activeIndex) {
+            var links = getLinks();
+            var index = Array.prototype.indexOf.call(links, link);
+
+            if (index >= 0 && index !== activeIndex) {
                 setActive(index);
             }
         });
