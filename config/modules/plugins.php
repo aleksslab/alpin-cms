@@ -201,6 +201,10 @@ uasort($plugins, function($a, $b) {
                     </thead>
                     <tbody class="text-sm text-slate-700">
                         <?php foreach ($newExtensions as $id => $plugin): ?>
+                            <?php
+                            $catalogSha = is_string($plugin['sha256'] ?? null) ? strtolower($plugin['sha256']) : '';
+                            $catalogUrl = safeUrl(is_string($plugin['url'] ?? null) ? $plugin['url'] : '');
+                            ?>
                             <tr class="hover:bg-slate-50 transition-colors group border-b border-slate-100">
                                 <td class="py-3 px-4 font-semibold text-slate-800">
                                     <?php echo e($plugin['name']); ?>
@@ -213,9 +217,17 @@ uasort($plugins, function($a, $b) {
                                     v<?php echo e($plugin['version']); ?>
                                 </td>
                                 <td class="py-3 text-right px-4">
-                                    <button type="button" onclick="installPluginFromCatalog('<?php echo e($plugin['url']); ?>', '<?php echo e($id); ?>', '<?php echo e($plugin['sha256'] ?? ''); ?>', this)" class="px-3 py-1.5 bg-[var(--primary-color)] text-white text-xs font-bold rounded-lg hover:bg-[var(--primary-dark)] transition-all flex items-center gap-1 ml-auto">
-                                        <span class="icon-download text-sm"></span> Установить
-                                    </button>
+                                    <?php if (isValidSha256($catalogSha)): ?>
+                                        <button type="button" onclick="installPluginFromCatalog('<?php echo e(escapeJsString($plugin['url'])); ?>', '<?php echo e(escapeJsString($id)); ?>', '<?php echo e($catalogSha); ?>', this)" class="px-3 py-1.5 bg-[var(--primary-color)] text-white text-xs font-bold rounded-lg hover:bg-[var(--primary-dark)] transition-all flex items-center gap-1 ml-auto">
+                                            <span class="icon-download text-sm"></span> Установить
+                                        </button>
+                                    <?php elseif ($catalogUrl !== '#'): ?>
+                                        <a href="<?php echo e($catalogUrl); ?>" target="_blank" rel="noopener" title="Скачайте архив и установите вручную через загрузку ZIP" class="px-3 py-1.5 bg-slate-100 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-200 transition-all inline-flex items-center gap-1">
+                                            <span class="icon-download text-sm"></span> Скачать
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="text-xs text-slate-400">Недоступно</span>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -227,6 +239,10 @@ uasort($plugins, function($a, $b) {
         <!-- МОБИЛЬНАЯ ВЕРСИЯ: Карточки -->
         <div class="mobile-only space-y-4">
             <?php foreach ($newExtensions as $id => $plugin): ?>
+                <?php
+                $catalogSha = is_string($plugin['sha256'] ?? null) ? strtolower($plugin['sha256']) : '';
+                $catalogUrl = safeUrl(is_string($plugin['url'] ?? null) ? $plugin['url'] : '');
+                ?>
                 <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
                     <div class="flex items-start justify-between border-b border-slate-100 pb-3 mb-3">
                         <div>
@@ -236,9 +252,17 @@ uasort($plugins, function($a, $b) {
                     </div>
                     <p class="text-xs text-slate-500 mb-3"><?php echo e($plugin['description'] ?? ''); ?></p>
                     
-                    <button type="button" onclick="installPluginFromCatalog('<?php echo e($plugin['url']); ?>', '<?php echo e($id); ?>', '<?php echo e($plugin['sha256'] ?? ''); ?>', this)" class="w-full h-10 bg-[var(--primary-color)] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all">
-                        <span class="icon-download text-sm"></span> Установить
-                    </button>
+                    <?php if (isValidSha256($catalogSha)): ?>
+                        <button type="button" onclick="installPluginFromCatalog('<?php echo e(escapeJsString($plugin['url'])); ?>', '<?php echo e(escapeJsString($id)); ?>', '<?php echo e($catalogSha); ?>', this)" class="w-full h-10 bg-[var(--primary-color)] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all">
+                            <span class="icon-download text-sm"></span> Установить
+                        </button>
+                    <?php elseif ($catalogUrl !== '#'): ?>
+                        <a href="<?php echo e($catalogUrl); ?>" target="_blank" rel="noopener" title="Скачайте архив и установите вручную через загрузку ZIP" class="w-full h-10 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all hover:bg-slate-200">
+                            <span class="icon-download text-sm"></span> Скачать
+                        </a>
+                    <?php else: ?>
+                        <span class="block text-center text-xs text-slate-400">Недоступно</span>
+                    <?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </div>

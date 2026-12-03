@@ -135,9 +135,10 @@ function handle_admin_ajax_actions(): void {
             exit;
         }
 
-        // Хеш необязателен, но если пришёл — формат должен быть строгим.
-        if ($sha256 !== '' && preg_match('/^[a-f0-9]{64}$/', $sha256) !== 1) {
-            echo json_encode(['success' => false, 'error' => 'Неверный формат контрольной суммы.']);
+        // Контрольная сумма обязательна: установка из каталога без неё
+        // не допускается. Расширение без хеша скачивается вручную (ZIP).
+        if (!isValidSha256($sha256)) {
+            echo json_encode(['success' => false, 'error' => 'Каталог не передал контрольную сумму. Установите архив вручную.']);
             exit;
         }
         
@@ -170,16 +171,10 @@ function handle_admin_ajax_actions(): void {
                 }
             }
 
-            // Без HTTPS и без хеша целостность архива проверить нечем.
-            $note = '';
-            if ($sha256 === '' && strtolower((string)parse_url($url, PHP_URL_SCHEME)) === 'http') {
-                $note = ' Архив получен по http без контрольной суммы — целостность не проверена.';
-            }
-            
             // Ставим флеш
-            setFlash($result['message'] . $note);
+            setFlash($result['message']);
             
-            echo json_encode(['success' => true, 'message' => $result['message'] . $note]);
+            echo json_encode(['success' => true, 'message' => $result['message']]);
         } else {
             setFlash($result['message'], 'error');
             echo json_encode(['success' => false, 'error' => $result['message']]);
@@ -206,9 +201,10 @@ function handle_admin_ajax_actions(): void {
             exit;
         }
 
-        // Хеш необязателен, но если пришёл — формат должен быть строгим.
-        if ($sha256 !== '' && preg_match('/^[a-f0-9]{64}$/', $sha256) !== 1) {
-            echo json_encode(['success' => false, 'error' => 'Неверный формат контрольной суммы.']);
+        // Контрольная сумма обязательна: установка из каталога без неё
+        // не допускается. Расширение без хеша скачивается вручную (ZIP).
+        if (!isValidSha256($sha256)) {
+            echo json_encode(['success' => false, 'error' => 'Каталог не передал контрольную сумму. Установите архив вручную.']);
             exit;
         }
 
@@ -245,14 +241,8 @@ function handle_admin_ajax_actions(): void {
                 }
             }
 
-            // Без HTTPS и без хеша целостность архива проверить нечем.
-            $note = '';
-            if ($sha256 === '' && strtolower((string)parse_url($url, PHP_URL_SCHEME)) === 'http') {
-                $note = ' Архив получен по http без контрольной суммы — целостность не проверена.';
-            }
-
-            setFlash($result['message'] . $note);
-            echo json_encode(['success' => true, 'message' => $result['message'] . $note]);
+            setFlash($result['message']);
+            echo json_encode(['success' => true, 'message' => $result['message']]);
         } else {
             setFlash($result['message'], 'error');
             echo json_encode(['success' => false, 'error' => $result['message']]);

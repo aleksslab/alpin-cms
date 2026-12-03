@@ -308,7 +308,8 @@ if (function_exists('mail_agent_is_configured') && !mail_agent_is_configured()) 
 4. Проверь запись: `type: "module"`, `download_url` заканчивается на
    `mod_{id}.zip`, `sha256` — 64 hex-символа (его пишет `catalog-builder.php`).
 5. Ядро сверяет `sha256` после скачивания: подменённый или оборванный архив
-   отклоняется.
+   отклоняется. Запись без `sha256` в интерфейсе показывается как «Скачать» —
+   архив ставят вручную через загрузку ZIP.
 
 Поля записи `catalog.json`:
 

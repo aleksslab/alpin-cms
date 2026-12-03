@@ -332,7 +332,8 @@ function downloadPluginZip(string $url, string $id, string $expectedSha256 = '',
         return null;
     }
 
-    // Хеша нет — ставим как раньше. Хеш есть — архив обязан совпасть.
+    // Хеш передан — архив обязан совпасть. Пустой хеш оставлен для вызовов
+    // вне каталога; установка из каталога всегда передаёт его.
     if ($expectedSha256 !== '' && !verifyArchiveChecksum($tempFile, $expectedSha256)) {
         @unlink($tempFile);
         $error = 'Контрольная сумма архива не совпала с каталогом. Установка отменена.';

@@ -187,10 +187,21 @@ uasort($modules, function ($a, $b) {
 
                 <div class="flex items-center gap-2 flex-shrink-0">
                     <?php if ($updateInfo): ?>
-                        <button type="button" onclick="installModuleFromCatalog('<?php echo e(escapeJsString(is_string($updateInfo['url'] ?? null) ? $updateInfo['url'] : '')); ?>', '<?php echo e(escapeJsString($id)); ?>', '<?php echo e(escapeJsString(is_string($updateInfo['sha256'] ?? null) ? $updateInfo['sha256'] : '')); ?>', this)"
-                                class="text-[10px] text-amber-600 hover:text-amber-800 transition-colors cursor-pointer flex items-center gap-1 font-bold">
-                            <span class="icon-download text-xs"></span> Обновить
-                        </button>
+                        <?php
+                        $updateSha = is_string($updateInfo['sha256'] ?? null) ? strtolower($updateInfo['sha256']) : '';
+                        $updateUrl = safeUrl(is_string($updateInfo['url'] ?? null) ? $updateInfo['url'] : '');
+                        ?>
+                        <?php if (isValidSha256($updateSha)): ?>
+                            <button type="button" onclick="installModuleFromCatalog('<?php echo e(escapeJsString($updateInfo['url'])); ?>', '<?php echo e(escapeJsString($id)); ?>', '<?php echo e($updateSha); ?>', this)"
+                                    class="text-[10px] text-amber-600 hover:text-amber-800 transition-colors cursor-pointer flex items-center gap-1 font-bold">
+                                <span class="icon-download text-xs"></span> Обновить
+                            </button>
+                        <?php elseif ($updateUrl !== '#'): ?>
+                            <a href="<?php echo e($updateUrl); ?>" target="_blank" rel="noopener" title="Скачайте архив и установите вручную через загрузку ZIP"
+                               class="text-[10px] text-amber-600 hover:text-amber-800 transition-colors flex items-center gap-1 font-bold">
+                                <span class="icon-download text-xs"></span> Скачать
+                            </a>
+                        <?php endif; ?>
                     <?php elseif ($isInstalled): ?>
                         <button type="button" onclick="rebuildModuleMin('<?php echo e(escapeJsString($id)); ?>')"
                                 class="text-[10px] text-slate-500 hover:text-[var(--primary-color)] transition-colors cursor-pointer flex items-center gap-1">
@@ -249,6 +260,10 @@ uasort($modules, function ($a, $b) {
                     </thead>
                     <tbody class="text-sm text-slate-700">
                         <?php foreach ($newModules as $id => $module): ?>
+                            <?php
+                            $catalogSha = is_string($module['sha256'] ?? null) ? strtolower($module['sha256']) : '';
+                            $catalogUrl = safeUrl(is_string($module['url'] ?? null) ? $module['url'] : '');
+                            ?>
                             <tr class="hover:bg-slate-50 transition-colors group border-b border-slate-100">
                                 <td class="py-3 px-4 font-semibold text-slate-800">
                                     <?php echo e($module['name'] ?? $id); ?>
@@ -261,9 +276,17 @@ uasort($modules, function ($a, $b) {
                                     v<?php echo e($module['version'] ?? '1.0.0'); ?>
                                 </td>
                                 <td class="py-3 text-right px-4">
-                                    <button type="button" onclick="installModuleFromCatalog('<?php echo e(escapeJsString(is_string($module['url'] ?? null) ? $module['url'] : '')); ?>', '<?php echo e(escapeJsString($id)); ?>', '<?php echo e(escapeJsString(is_string($module['sha256'] ?? null) ? $module['sha256'] : '')); ?>', this)" class="px-3 py-1.5 bg-[var(--primary-color)] text-white text-xs font-bold rounded-lg hover:bg-[var(--primary-dark)] transition-all flex items-center gap-1 ml-auto">
-                                        <span class="icon-download text-sm"></span> Установить
-                                    </button>
+                                    <?php if (isValidSha256($catalogSha)): ?>
+                                        <button type="button" onclick="installModuleFromCatalog('<?php echo e(escapeJsString(is_string($module['url'] ?? null) ? $module['url'] : '')); ?>', '<?php echo e(escapeJsString($id)); ?>', '<?php echo e($catalogSha); ?>', this)" class="px-3 py-1.5 bg-[var(--primary-color)] text-white text-xs font-bold rounded-lg hover:bg-[var(--primary-dark)] transition-all flex items-center gap-1 ml-auto">
+                                            <span class="icon-download text-sm"></span> Установить
+                                        </button>
+                                    <?php elseif ($catalogUrl !== '#'): ?>
+                                        <a href="<?php echo e($catalogUrl); ?>" target="_blank" rel="noopener" title="Скачайте архив и установите вручную через загрузку ZIP" class="px-3 py-1.5 bg-slate-100 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-200 transition-all inline-flex items-center gap-1">
+                                            <span class="icon-download text-sm"></span> Скачать
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="text-xs text-slate-400">Недоступно</span>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -275,6 +298,10 @@ uasort($modules, function ($a, $b) {
         <!-- МОБИЛЬНАЯ ВЕРСИЯ: Карточки -->
         <div class="mobile-only space-y-4">
             <?php foreach ($newModules as $id => $module): ?>
+                <?php
+                $catalogSha = is_string($module['sha256'] ?? null) ? strtolower($module['sha256']) : '';
+                $catalogUrl = safeUrl(is_string($module['url'] ?? null) ? $module['url'] : '');
+                ?>
                 <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
                     <div class="flex items-start justify-between border-b border-slate-100 pb-3 mb-3">
                         <div>
@@ -284,9 +311,17 @@ uasort($modules, function ($a, $b) {
                     </div>
                     <p class="text-xs text-slate-500 mb-3"><?php echo e($module['description'] ?? ''); ?></p>
 
-                    <button type="button" onclick="installModuleFromCatalog('<?php echo e(escapeJsString(is_string($module['url'] ?? null) ? $module['url'] : '')); ?>', '<?php echo e(escapeJsString($id)); ?>', '<?php echo e(escapeJsString(is_string($module['sha256'] ?? null) ? $module['sha256'] : '')); ?>', this)" class="w-full h-10 bg-[var(--primary-color)] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all">
-                        <span class="icon-download text-sm"></span> Установить
-                    </button>
+                    <?php if (isValidSha256($catalogSha)): ?>
+                        <button type="button" onclick="installModuleFromCatalog('<?php echo e(escapeJsString(is_string($module['url'] ?? null) ? $module['url'] : '')); ?>', '<?php echo e(escapeJsString($id)); ?>', '<?php echo e($catalogSha); ?>', this)" class="w-full h-10 bg-[var(--primary-color)] text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all">
+                            <span class="icon-download text-sm"></span> Установить
+                        </button>
+                    <?php elseif ($catalogUrl !== '#'): ?>
+                        <a href="<?php echo e($catalogUrl); ?>" target="_blank" rel="noopener" title="Скачайте архив и установите вручную через загрузку ZIP" class="w-full h-10 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all hover:bg-slate-200">
+                            <span class="icon-download text-sm"></span> Скачать
+                        </a>
+                    <?php else: ?>
+                        <span class="block text-center text-xs text-slate-400">Недоступно</span>
+                    <?php endif; ?>
                 </div>
             <?php endforeach; ?>
         </div>

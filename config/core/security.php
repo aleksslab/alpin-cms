@@ -349,6 +349,16 @@ function isValidId(string $id): bool {
 }
 
 /**
+ * Проверяет, что строка — корректная SHA-256-сумма (hex, 64 символа).
+ *
+ * @param string $hash Проверяемое значение
+ * @return bool true, если формат верный
+ */
+function isValidSha256(string $hash): bool {
+    return preg_match('/^[a-f0-9]{64}$/', strtolower(trim($hash))) === 1;
+}
+
+/**
  * Возвращает pepper-ключ для обратимого шифрования секретов.
  *
  * Файл `config/data/.pepper` общий с паролями администратора: он создаётся
