@@ -352,9 +352,9 @@
             "type": "plugin",
             "name": "Обновления",
             "description": "Проверка новых версий ядра, модулей и плагинов",
-            "version": "0.9.2",
+            "version": "0.9.3",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_updates.zip",
-            "sha256": "f6ed7d10f4a23e1fb75193a1a5d9366000775f543eba9381015558797c63f822"
+            "sha256": "c2e55b5ec994f835b06fc62a48d80bcdeae08bcee9512f0ba04845d775baf88b"
         }
     }
 }
