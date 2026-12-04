@@ -269,6 +269,39 @@ function validateSvgContent(string $content): ?string {
 }
 
 /**
+ * Проверяет, что данные — настоящий PNG разумного размера.
+ *
+ * Расширение .png само по себе ничего не гарантирует: в каталог превью
+ * модулей не должны попадать произвольные байты. Проверяем сигнатуру,
+ * заголовок IHDR и размеры, без GD и без предупреждений парсера.
+ *
+ * @param string $data     Содержимое файла
+ * @param int    $maxBytes Максимальный размер в байтах
+ * @return bool
+ */
+function isValidPngData(string $data, int $maxBytes = 2097152): bool {
+    if ($data === '' || strlen($data) > $maxBytes) {
+        return false;
+    }
+
+    // Сигнатура PNG: \x89PNG\r\n\x1a\n
+    if (strncmp($data, "\x89PNG\r\n\x1a\n", 8) !== 0) {
+        return false;
+    }
+
+    // IHDR идёт сразу после сигнатуры: длина (4) + тип (4) + ширина/высота (8).
+    if (strlen($data) < 24 || substr($data, 12, 4) !== 'IHDR') {
+        return false;
+    }
+
+    $size = unpack('Nwidth/Nheight', substr($data, 16, 8));
+    $width  = (int)($size['width'] ?? 0);
+    $height = (int)($size['height'] ?? 0);
+
+    return $width > 0 && $height > 0 && $width <= 4096 && $height <= 4096;
+}
+
+/**
  * Проверяет архив на ZIP Slip — небезопасные имена файлов.
  *
  * Блокирует: .., абсолютные пути (/...), Windows-пути (C:\...), NUL-байты.

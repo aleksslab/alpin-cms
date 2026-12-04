@@ -235,16 +235,6 @@ function getFlash(): ?array {
 }
 
 /**
- * Проверяет, есть ли flash-сообщение в сессии
- *
- * @deprecated Не используется. Оставлено для совместимости.
- * @return bool
- */
-function hasFlash(): bool {
-    return !empty($_SESSION['flash_message']);
-}
-
-/**
  * Рендерит flash-сообщение (тост)
  *
  * @return string HTML-код тоста или пустая строка
@@ -1883,7 +1873,7 @@ function handleModuleAction(): array {
         }
 
         // Сохраняем превью
-        if ($previewData) {
+        if ($previewData && isValidPngData((string)$previewData)) {
             $previewDir = APP_ROOT . '/config/modules/previews/';
             if (!is_dir($previewDir)) {
                 mkdir($previewDir, 0755, true);

@@ -101,6 +101,18 @@ if ($error !== null) {
 
 ---
 
+### `isValidPngData(string $data, int $maxBytes = 2097152): bool`
+
+**Проверка, что данные — настоящий PNG** разумного размера: сигнатура, заголовок `IHDR`, ширина и высота до 4096 px, размер до 2 МБ по умолчанию. Используется при сохранении `preview.png` из ZIP модуля (загрузка через админку и установка из каталога).
+
+```php
+if (!isValidPngData($previewData)) {
+    // превью не сохраняем
+}
+```
+
+---
+
 ### `formatPhone(string $phone): string`
 
 **Форматирует номер в читаемый вид**.
@@ -177,8 +189,8 @@ if ($entry !== null) {
 ```
 
 `verifyCsrfToken()`, `isValidId()`, `detectZipSlip()`,
-`verifyArchiveChecksum()`, `cms_encrypt_secret()` и `cms_decrypt_secret()`
-**живут в**
+`verifyArchiveChecksum()`, `isValidPngData()`, `cms_encrypt_secret()` и
+`cms_decrypt_secret()` **живут в**
 `config/core/security.php`. **Файл подключается из** `config.php` **и**
 `functions.php`; **сессию и заголовки он не трогает**, **только**
 **чистые помощники**.
@@ -338,14 +350,6 @@ $page = loadPage('about');
 ### `loadTemplate(string $id): ?array`
 
 **Загружает шаблон из** `templates.json`.
-
----
-
-### `getTemplateZones(string $templateId): array` (устарела)
-
-**Зоны шаблона** (**main**, **sidebar-left**, **sidebar-right**, **hero**).
-
-Не используется ядром и модулями. Оставлена для совместимости.
 
 ---
 

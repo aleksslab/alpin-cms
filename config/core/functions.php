@@ -661,40 +661,6 @@ function loadTemplate(string $id): ?array {
 }
 
 /**
- * Возвращает зоны шаблона по его ID
- *
- * @deprecated Не используется. Оставлено для совместимости.
- * @param string $templateId ID шаблона
- * @return array Массив зон с классами
- */
-function getTemplateZones(string $templateId): array {
-    $template = loadTemplate($templateId);
-    if (!$template || empty($template['zones'])) {
-        return ['main' => ['class' => '']];
-    }
-    return $template['zones'];
-}
-
-/**
- * Группирует ряды страницы по зонам
- *
- * @deprecated Не используется. Оставлено для совместимости.
- * @param array $rows Массив рядов
- * @return array Массив рядов, сгруппированных по зонам
- */
-function groupRowsByZone(array $rows): array {
-    $grouped = [];
-    foreach ($rows as $row) {
-        $zone = $row['zone'] ?? 'main';
-        if (!isset($grouped[$zone])) {
-            $grouped[$zone] = [];
-        }
-        $grouped[$zone][] = $row;
-    }
-    return $grouped;
-}
-
-/**
  * =========================================================================
  * Функции управления модулями
  * =========================================================================

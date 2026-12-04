@@ -718,7 +718,7 @@ function installModuleFromZip(string $zipPath, string $id, bool $replace = false
     if ($zip->open($zipPath) === true) {
         $previewData = $zip->getFromName('preview.png');
         $zip->close();
-        if ($previewData !== false && $previewData !== '') {
+        if ($previewData !== false && isValidPngData((string)$previewData)) {
             $previewDir = dirname(getModulePreviewPath($id));
             if (!is_dir($previewDir)) {
                 mkdir($previewDir, 0755, true);
