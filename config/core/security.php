@@ -5,11 +5,12 @@
  * Безопасность кода: экранирование вывода, запись файлов, ZIP, CSRF, ID.
  * =========================================================================
  *
- * Файл содержит только чистые помощники. Он не стартует сессию и не
- * отправляет заголовки, поэтому его безопасно подключать на фронте,
- * в админке и в CLI-скриптах.
+ * Файл содержит чистые помощники и не отправляет заголовки, поэтому его
+ * безопасно подключать на фронте, в админке и в CLI-скриптах. Единственное
+ * исключение — cms_session_start(): сессию запускает только явный вызов из
+ * точки входа (config/config.php, includes/mailer.php).
  *
- * Bootstrap (сессия, CSRF-токен, константы) остаётся в config/config.php,
+ * Bootstrap (CSRF-токен, константы) остаётся в config/config.php,
  * аутентификация — в admin_auth.php, журнал — в log.php.
  */
 
@@ -23,6 +24,33 @@ if (!defined('APP_ROOT')) { define('APP_ROOT', rtrim($_SERVER['DOCUMENT_ROOT'], 
  */
 function e(?string $str): string {
     return htmlspecialchars($str ?? '', ENT_QUOTES, 'UTF-8');
+}
+
+/**
+ * Запускает сессию с жёсткими настройками безопасности.
+ *
+ * Нужен изолированным точкам входа (includes/mailer.php), которые не
+ * подключают config/config.php: без этих ini_set кука сессии выходит без
+ * HttpOnly/SameSite/strict-mode. Повторный вызов безопасен.
+ *
+ * @return void
+ */
+function cms_session_start(): void {
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+
+    ini_set('session.cookie_httponly', 1);       // Кука недоступна из JS (защита от XSS-кражи)
+    ini_set('session.use_only_cookies', 1);      // ID сессии не передаётся через URL
+    ini_set('session.use_strict_mode', 1);       // Отвергает неизвестный session_id (fixation)
+    ini_set('session.cookie_samesite', 'Lax');   // Кука не уходит при сторонних подзапросах
+
+    // cookie_secure — автоматически по HTTPS.
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+    ini_set('session.cookie_secure', $isHttps ? 1 : 0);
+
+    session_start();
 }
 
 /**
@@ -119,15 +147,38 @@ function escapeJsString(?string $str): string {
 }
 
 /**
+ * Собирает значение атрибута onclick с подтверждением действия.
+ *
+ * Сообщение кодируется как JS-литерал (json_encode), а не HTML-сущностями:
+ * браузер раскрывает сущности внутри атрибута до разбора JS, поэтому одного
+ * e() в одинарных кавычках недостаточно — апостроф в названии ломает строку
+ * и даёт stored XSS.
+ *
+ * @param string $message Текст подтверждения
+ * @return string Значение для атрибута onclick (выводить через e())
+ */
+function confirmOnclick(string $message): string {
+    return 'return confirm(' . json_encode($message, JSON_UNESCAPED_UNICODE) . ');';
+}
+
+/**
  * Проверяет URL на безопасность (whitelist схем).
  *
  * @param string $url URL для проверки
  * @return string Безопасный URL или '#' при ошибке
  */
 function safeUrl(string $url): string {
+    // Управляющие символы (табы, переводы строк и пр.) браузер вырезает из URL
+    // до разбора: java\tscript: снова становится javascript:. Убираем их заранее.
+    $url = preg_replace('/[\x00-\x20\x7F]+/', '', $url);
     $url = trim($url);
 
     if ($url === '') {
+        return '#';
+    }
+
+    // Протокол-относительная ссылка //host ведёт на другой хост.
+    if (strpos($url, '//') === 0) {
         return '#';
     }
 
@@ -160,7 +211,19 @@ function safeUrl(string $url): string {
 function validateHtml(string $html): ?string {
     if ($html === '') return null;
 
-    $decoded = html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    // Браузер раскрывает сущности (в т.ч. вложенные) и вырезает управляющие
+    // символы до разбора: java&#x26;#x73;cript: и java\nscript: после одного
+    // html_entity_decode не ловятся. Декодируем до стабилизации и убираем
+    // управляющие символы, затем проверяем шаблоны.
+    $decoded = $html;
+    for ($i = 0; $i < 3; $i++) {
+        $step = html_entity_decode($decoded, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if ($step === $decoded) {
+            break;
+        }
+        $decoded = $step;
+    }
+    $decoded = preg_replace('/[\x00-\x1F\x7F]+/', '', $decoded);
 
     $dangerous = [
         '/<script/i'               => 'тег <script>',
@@ -204,11 +267,22 @@ function sanitizeHtml(string $html): string {
 
     // Проверяем URL-атрибуты по декодированному значению: java&#x73;cript:
     // не ловится сырым поиском, но браузер декодирует сущности и выполняет.
+    // Декодируем в цикле и убираем управляющие символы — вложенные сущности
+    // (java&#x26;#x73;cript:) и разрывы слова (java\nscript:) браузер тоже
+    // раскрывает до разбора URL.
     $html = preg_replace_callback(
         '/\s(href|src)\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i',
         static function (array $m): string {
             $raw = trim($m[2], "\"'");
-            $val = html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $val = $raw;
+            for ($i = 0; $i < 3; $i++) {
+                $step = html_entity_decode($val, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if ($step === $val) {
+                    break;
+                }
+                $val = $step;
+            }
+            $val = preg_replace('/[\x00-\x1F\x7F]+/', '', $val);
             return preg_match('/^\s*(javascript|vbscript|data)\s*:/i', $val) ? '' : $m[0];
         },
         $html
@@ -232,8 +306,18 @@ function validateSvgContent(string $content): ?string {
         return 'Файл SVG пуст.';
     }
 
-    // Сущности декодируем: браузер раскрывает java&#x73;cript: в атрибутах
-    $decoded = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    // Сущности декодируем: браузер раскрывает java&#x73;cript: в атрибутах.
+    // Вложенные сущности и управляющие символы раскрываются/вырезаются тоже,
+    // поэтому декодируем в цикле до стабилизации.
+    $decoded = $content;
+    for ($i = 0; $i < 3; $i++) {
+        $step = html_entity_decode($decoded, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if ($step === $decoded) {
+            break;
+        }
+        $decoded = $step;
+    }
+    $decoded = preg_replace('/[\x00-\x1F\x7F]+/', '', $decoded);
 
     $dangerous = [
         '/<\s*script/i'                 => 'тег <script>',

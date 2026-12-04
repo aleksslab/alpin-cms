@@ -1,5 +1,11 @@
 <?php
 
+// Прямой веб-доступ запрещён: файл подключается только из ядра.
+if (!defined('APP_ROOT')) {
+    http_response_code(404);
+    exit;
+}
+
 // Самодостаточность: подтягиваем functions.php, если ещё не подключён
 if (!function_exists('getSettingsData')) {
     require_once __DIR__ . '/functions.php';

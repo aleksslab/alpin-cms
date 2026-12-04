@@ -1,4 +1,10 @@
 <?php
+// Прямой веб-доступ запрещён: файл подключается только из ядра.
+if (!defined('APP_ROOT')) {
+    http_response_code(404);
+    exit;
+}
+
 // Изолированное ядро безопасности и авторизации
 // 
 // 1. ЦЕНТРАЛИЗОВАННЫЙ БЛОК НАСТРОЙКИ ПУТЕЙ БЕЗОПАСНОСТИ
@@ -53,7 +59,7 @@ require_once __DIR__ . '/admin_controller.php';
  * @param array $params Дополнительные параметры сообщения
  * @return string Текст ошибки или пустая строка
  */
-function admin_error(int $code = null, array $params = []): string {
+function admin_error(?int $code = null, array $params = []): string {
     static $currentErrorCode = 0; 
     static $errorParams = [];
 

@@ -93,6 +93,29 @@ POST-ом и проверяют токен в самом обработчике:
 проверяет его ещё раз: барьер можно поменять или обойти при рефакторинге.
 Клиент отправляет токен в `FormData` (`csrf_token`).
 
+### `includes/mailer.php`
+
+Эндпоинт отправки писем с форм (`contacts`, `lead-form`, `quiz`) закрыт
+несколькими барьерами, которые срабатывают **до** обращения к почтовому агенту:
+
+| Барьер | Что делает |
+|--------|------------|
+| CSRF | `verifyCsrfToken()` + `opened_at` из той же сессии |
+| Whitelist | `module` только `contacts`, `lead-form`, `quiz`; неизвестное → отказ |
+| Honeypot | скрытое поле `website`; заполнено → фейковый успех без письма |
+| Окно заполнения | `opened_at` задаёт скрипт при инициализации формы; `0`, `< 2 с` или `> 1 ч` → «Форма устарела» |
+| Лимит по IP | 3 отправленных письма за 10 минут, отметки в `config/data/mailer_rate.json` |
+
+**`opened_at` ставит JS, а не сервер.** Прямой POST бота без исполнения
+скриптов приходит с `opened_at=0` и отклоняется. Поэтому модули форм обязаны
+выводить скрытое поле `opened_at`, а их скрипты — заполнять его при
+инициализации: старый кеш страницы без поля даёт «Форма устарела».
+
+Ответы эндпоинта уходят с `Cache-Control: no-store` и
+`X-Content-Type-Options: nosniff`. Лимит срабатывает с кодом `429`. Считаются
+только заявки, прошедшие валидацию, — опечатка в поле не расходует квоту.
+Файл отметок чистится при каждом вызове, поэтому не растёт бесконечно.
+
 ### Внешние запросы
 
 Скачивание ZIP плагина/модуля и каталога обновлений идёт через cURL с
@@ -110,6 +133,7 @@ POST-ом и проверяют токен в самом обработчике:
 |---------|----------|--------------|
 | `e($str)` | HTML-вывод | `<`, `>`, `"`, `'`, `&` |
 | `escapeJsString($str)` | JS-строки в HTML-атрибутах (вместе с `e()`) | `\`, `'`, `"`, `\n`, `<`, `>`, `&` |
+| `confirmOnclick($msg)` | `onclick` подтверждения (вместе с `e()`) | кавычки и переводы строк через `json_encode` |
 | `sanitizeHtml($html)` | HTML с разрешёнными тегами | whitelist тегов + атрибутов |
 
 **SVG** — это XML с исполняемыми возможностями. Перед сохранением загруженного `.svg` вызывается `validateSvgContent($content)`: `<script>`, `on*`, `foreignObject`, встроенные HTML-элементы, `ENTITY`, `xml-stylesheet`, `javascript:`/`vbscript:`, CSS `expression()` и внешние `href` отклоняются. Дополнительно файл должен быть корректным XML (`SimpleXML` + `LIBXML_NONET`).
@@ -487,7 +511,11 @@ if ($count == $maxAttempts) {
 
 ## 🔐 Сессии
 
-### Настройки в `config.php`
+### Настройки в `cms_session_start()`
+
+Сессию запускает общий помощник из `config/core/security.php`. Его вызывают
+`config/config.php` и изолированный `includes/mailer.php` — иначе кука
+эндпоинта выходила бы без `HttpOnly`/`SameSite`/strict-mode.
 
 ```php
 ini_set('session.cookie_httponly', 1);
@@ -717,6 +745,7 @@ if (!password_verify($currentMix, $currentCreds['password_hash'])) {
 ### Созданы
 
 - `config/.htaccess` — `RewriteEngine Off`, `Options -Indexes`.
+- `config/core/.htaccess` — `Require all denied` (ядро не должно отдаваться напрямую).
 - `config/data/.htaccess` — `Require all denied`.
 - `config/backups/.htaccess` — `Require all denied`.
 - `data/.htaccess` — `Require all denied`.
@@ -729,6 +758,8 @@ if (!password_verify($currentMix, $currentCreds['password_hash'])) {
 - `images/.htaccess` — то же.
 - `config/modules/.htaccess` — `<FilesMatch "\.php$">` denied.
 - `config/modules/archives/.htaccess` — `Require all denied`.
+- `includes/.htaccess` — `<FilesMatch "^(mailer|privacy|cookies)\.php$">` denied
+  (эндпоинты вызываются только из кода).
 
 ### Формат (Apache 2.2 + 2.4)
 

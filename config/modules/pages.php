@@ -123,7 +123,7 @@ $trashEnabled = isTrashEnabled();
                                         </button>
 
                                         <?php if (!$isHome): ?>
-                                            <button type="submit" name="page_delete" value="1" class="w-8 h-8 rounded-lg flex items-center justify-center border border-rose-100 text-rose-500 hover:text-rose-800 bg-white hover:bg-rose-50 transition-all cursor-pointer" title="Удалить" onclick="return confirm('<?php echo e(getDeleteConfirmMessage('page', $page['title'])); ?>')">
+                                            <button type="submit" name="page_delete" value="1" class="w-8 h-8 rounded-lg flex items-center justify-center border border-rose-100 text-rose-500 hover:text-rose-800 bg-white hover:bg-rose-50 transition-all cursor-pointer" title="Удалить" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('page', $page['title']))); ?>">
                                                 <span class="icon-trash-2 text-sm"></span>
                                             </button>
                                         <?php else: ?>
@@ -204,7 +204,7 @@ $trashEnabled = isTrashEnabled();
                         </button>
 
                         <?php if (!$isHome): ?>
-                            <button type="submit" name="page_delete" value="1" class="w-10 h-10 flex-shrink-0 bg-white border border-rose-100 text-rose-500 rounded-lg flex items-center justify-center transition-all cursor-pointer hover:bg-rose-50" title="Удалить" onclick="return confirm('<?php echo e(getDeleteConfirmMessage('page', $page['title'])); ?>')">
+                            <button type="submit" name="page_delete" value="1" class="w-10 h-10 flex-shrink-0 bg-white border border-rose-100 text-rose-500 rounded-lg flex items-center justify-center transition-all cursor-pointer hover:bg-rose-50" title="Удалить" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('page', $page['title']))); ?>">
                                 <span class="icon-trash-2 text-sm"></span>
                             </button>
                         <?php else: ?>

@@ -6,7 +6,7 @@
     Deny from all
 </IfModule>
 
-<FilesMatch "^(mailer|privacy|cookies|admin)\.php$">
+<FilesMatch "^(mailer|privacy|cookies)\.php$">
     <IfModule mod_authz_core.c>
         Require all granted
     </IfModule>

@@ -31,17 +31,12 @@ if (!defined('APP_ROOT')) {
 }
 
 // 2. Безопасность сессий (Вызываем СТРОГО до session_start)
-ini_set('session.cookie_httponly', 1);           // Запрещает доступ к кукам через JS (защита от XSS-кражи)
-ini_set('session.use_only_cookies', 1);           // Запрещает передавать ID сессии через URL
-ini_set('session.use_strict_mode', 1);            // Отвергает неизвестные session_id (защита от fixation)
-ini_set('session.cookie_samesite', 'Lax');        // Защита от CSRF (кука не уходит при subresource-запросах)
-
-// cookie_secure — автоматически по HTTPS
-$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
-ini_set('session.cookie_secure', $isHttps ? 1 : 0);
-
-session_start();
+// Общий помощник из security.php: те же ini_set для всех точек входа, включая
+// изолированный includes/mailer.php, который не подключает этот файл.
+if (!function_exists('cms_session_start')) {
+    require_once __DIR__ . '/core/security.php';
+}
+cms_session_start();
 
 // 3. Generation CSRF-токена для форм сайта
 if (empty($_SESSION['csrf_token'])) {

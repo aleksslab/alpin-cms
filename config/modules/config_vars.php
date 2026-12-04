@@ -245,9 +245,9 @@ foreach ($minifyExceptions as $id => $data) {
         container.innerHTML = currentSections.map((section, index) => {
             const isHidden = hidden.includes(section.id);
             return `
-                <div class="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl mb-2" data-id="${section.id}">
+                <div class="flex items-center justify-between p-3 bg-white border border-slate-200 rounded-xl mb-2" data-id="${escapeHtml(section.id)}">
                     <div class="flex items-center gap-3">
-                        <span class="text-sm font-medium text-slate-700">${section.title}</span>
+                        <span class="text-sm font-medium text-slate-700">${escapeHtml(section.title)}</span>
                     </div>
                     <div class="flex items-center gap-1">
                         <button type="button" onclick="moveSection(${index}, -1)" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 ${index === 0 ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}" ${index === 0 ? 'disabled' : ''}>
@@ -257,13 +257,21 @@ foreach ($minifyExceptions as $id => $data) {
                             <span class="icon-chevron-down text-sm"></span>
                         </button>
                         <label class="flex items-center gap-2 cursor-pointer ml-2 pl-2 border-l border-slate-200">
-                            <input type="checkbox" class="section-visibility-toggle w-4 h-4 text-[var(--primary-color)] rounded border-slate-300 focus:ring-[var(--primary-color)]" ${isHidden ? '' : 'checked'} data-id="${section.id}" onchange="toggleSectionVisibility(this)">
+                            <input type="checkbox" class="section-visibility-toggle w-4 h-4 text-[var(--primary-color)] rounded border-slate-300 focus:ring-[var(--primary-color)]" ${isHidden ? '' : 'checked'} data-id="${escapeHtml(section.id)}" onchange="toggleSectionVisibility(this)">
                             <span class="text-xs text-slate-500">Показывать</span>
                         </label>
                     </div>
                 </div>
             `;
         }).join('');
+    }
+
+    // Заголовки секций приходят из register_plugin_section() — вредоносный
+    // плагин может внедрить разметку в админку. Экранируем перед innerHTML.
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
     }
 
     window.moveSection = function(index, direction) {

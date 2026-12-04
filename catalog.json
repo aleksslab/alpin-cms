@@ -53,9 +53,9 @@
             "type": "module",
             "name": "Контакты",
             "description": "Контактная информация, форма обратной связи и карта",
-            "version": "1.0.8",
+            "version": "1.0.9",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_contacts.zip",
-            "sha256": "a098e7d968db5d257730f0047d474bc8257f2c64585fb61d267ff4ba07fae5c9",
+            "sha256": "1e57ae038409de0bc157db392a9a72c5fca0d358a7e5728b7598bd955973b4fc",
             "icon": "icon-phone"
         },
         "countdown": {
@@ -107,9 +107,9 @@
             "type": "module",
             "name": "Форма захвата лидов",
             "description": "Готовая форма обратной связи с настройками полей",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_lead-form.zip",
-            "sha256": "f2a1dded2d3f68bb76d2bc2893037db8694a6d60d11b4bffd4e4f1703f770042",
+            "sha256": "9c65156ab1cd21be00b9f21f1e97382f95f2254ef9d75dd8b39c1857470f4439",
             "icon": "icon-mail"
         },
         "map-advanced": {
@@ -143,9 +143,9 @@
             "type": "module",
             "name": "Квиз",
             "description": "Интерактивный квиз для сбора данных и квалификации лидов",
-            "version": "1.0.3",
+            "version": "1.0.4",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_quiz.zip",
-            "sha256": "296c34a7e50c2edbead7b468f62a30f057bf116262e3e1811e56d7695e5547e6",
+            "sha256": "71e09a9cc3d779e7c1b817a6fec54589449bc616f3b86925b0e473c4e1860807",
             "icon": "icon-message-square"
         },
         "site-menu": {
@@ -232,9 +232,9 @@
             "type": "plugin",
             "name": "Обратный звонок",
             "description": "Плавающая кнопка и мини-форма заказа звонка с журналом заявок",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_callback.zip",
-            "sha256": "a7b8c7847be8870ee766311b9a198e51484179817e5020e05aead52341ba46b7"
+            "sha256": "3602dee093c862178ec75d079966582da8a101f694a041511490a10a80990193"
         },
         "cookie-banner": {
             "type": "plugin",

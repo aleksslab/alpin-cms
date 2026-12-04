@@ -1,4 +1,10 @@
 <?php
+// Прямой веб-доступ запрещён: файл подключается только из ядра.
+if (!defined('APP_ROOT')) {
+    http_response_code(404);
+    exit;
+}
+
 /**
  * Система хуков (Actions, Filters, Routes)
  *

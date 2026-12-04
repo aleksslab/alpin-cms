@@ -66,7 +66,11 @@ $trashEnabled = isTrashEnabled();
                         $isMain = ($menu['id'] === $mainMenuId);
                         $starClass = $isMain ? 'text-amber-500' : 'text-slate-300 hover:text-amber-500';
                         $starTitle = $isMain ? 'Главное меню' : 'Сделать главным';
-                        $onclick = "return confirm('" . ($isMain ? 'Снять статус главного меню с "' . e($menu['name']) . '"?' : 'Сделать меню "' . e($menu['name']) . '" главным?') . "')";
+                        $onclick = confirmOnclick(
+                            $isMain
+                                ? 'Снять статус главного меню с "' . $menu['name'] . '"?'
+                                : 'Сделать меню "' . $menu['name'] . '" главным?'
+                        );
                         ?>
                         <tr class="hover:bg-slate-50 transition-colors group border-b border-slate-100">
                             <td class="py-3 px-4 font-mono text-xs text-slate-400"><?php echo e($menu['id']); ?></td>
@@ -79,7 +83,7 @@ $trashEnabled = isTrashEnabled();
                                             value="1" 
                                             class="<?php echo $starClass; ?> icon-star text-sm cursor-pointer bg-transparent border-0 p-0" 
                                             title="<?php echo $starTitle; ?>" 
-                                            onclick="<?php echo $onclick; ?>"></button>
+                                            onclick="<?php echo e($onclick); ?>"></button>
                                 </span>
                             </td>
                             <td class="py-3 text-right px-4">
@@ -91,7 +95,7 @@ $trashEnabled = isTrashEnabled();
                                         <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
                                         <input type="hidden" name="id" value="<?php echo e($menu['id']); ?>">
                                         <?php if (!$isMain): ?>
-                                            <button type="submit" name="menu_delete" value="1" class="w-8 h-8 rounded-lg flex items-center justify-center border border-rose-100 text-rose-500 hover:text-rose-800 bg-white hover:bg-rose-50 transition-all" title="Удалить" onclick="return confirm('<?php echo e(getDeleteConfirmMessage('menu', $menu['name'])); ?>')">
+                                            <button type="submit" name="menu_delete" value="1" class="w-8 h-8 rounded-lg flex items-center justify-center border border-rose-100 text-rose-500 hover:text-rose-800 bg-white hover:bg-rose-50 transition-all" title="Удалить" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('menu', $menu['name']))); ?>">
                                                 <span class="icon-trash-2 text-sm"></span>
                                             </button>
                                         <?php else: ?>
@@ -123,6 +127,11 @@ $trashEnabled = isTrashEnabled();
             <?php 
             $isMain = ($menu['id'] === $mainMenuId);
             $starClass = $isMain ? 'text-amber-500' : 'text-slate-300';
+            $onclick = confirmOnclick(
+                $isMain
+                    ? 'Снять статус главного меню с "' . $menu['name'] . '"?'
+                    : 'Сделать меню "' . $menu['name'] . '" главным?'
+            );
             ?>
             <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
                 <div class="flex items-start justify-between border-b border-slate-100 pb-3 mb-3">
@@ -135,7 +144,7 @@ $trashEnabled = isTrashEnabled();
                                     value="1" 
                                     class="<?php echo $starClass; ?> icon-star text-sm cursor-pointer bg-transparent border-0 p-0" 
                                     title="<?php echo $isMain ? 'Главное меню' : 'Сделать главным'; ?>" 
-                                    onclick="return confirm('<?php echo $isMain ? 'Снять статус главного меню с "' . e($menu['name']) . '"? ' : 'Сделать меню "' . e($menu['name']) . '" главным? '; ?>')"></button>
+                                    onclick="<?php echo e($onclick); ?>"></button>
                         </span>
                     </div>
                 </div>
@@ -153,7 +162,7 @@ $trashEnabled = isTrashEnabled();
                         <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
                         <input type="hidden" name="id" value="<?php echo e($menu['id']); ?>">
                         <?php if (!$isMain): ?>
-                            <button type="submit" name="menu_delete" value="1" class="w-10 h-10 flex-shrink-0 bg-white border border-rose-100 text-rose-500 rounded-lg flex items-center justify-center transition-all cursor-pointer hover:bg-rose-50" title="Удалить" onclick="return confirm('<?php echo e(getDeleteConfirmMessage('menu', $menu['name'])); ?>')">
+                            <button type="submit" name="menu_delete" value="1" class="w-10 h-10 flex-shrink-0 bg-white border border-rose-100 text-rose-500 rounded-lg flex items-center justify-center transition-all cursor-pointer hover:bg-rose-50" title="Удалить" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('menu', $menu['name']))); ?>">
                                 <span class="icon-trash-2 text-sm"></span>
                             </button>
                         <?php else: ?>

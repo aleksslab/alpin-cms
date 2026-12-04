@@ -8,12 +8,71 @@
  */
 
 header('Content-Type: application/json');
+header('Cache-Control: no-store, max-age=0');
+header('X-Content-Type-Options: nosniff');
 $response = ['status' => '', 'head' => '', 'message' => ''];
 
 require_once __DIR__ . '/../config/core/security.php';
 require_once __DIR__ . '/../config/core/mail.php';
 
-session_start();
+cms_session_start();
+
+/**
+ * Проверяет и учитывает отправку письма с IP: не больше 3 за 10 минут.
+ *
+ * Отметки времени хранятся в config/data/mailer_rate.json (каталог закрыт
+ * .htaccess). Старые записи вычищаются при каждом вызове.
+ *
+ * @param string $ip IP посетителя
+ * @return bool true — лимит исчерпан
+ */
+function mailer_rate_limited(string $ip): bool {
+    $path   = APP_ROOT . '/config/data/mailer_rate.json';
+    $now    = time();
+    $window = 600;
+    $limit  = 3;
+
+    $data = [];
+    if (is_file($path)) {
+        $decoded = json_decode((string)@file_get_contents($path), true);
+        if (is_array($decoded)) {
+            $data = $decoded;
+        }
+    }
+
+    // Чистим старые отметки по всем IP, чтобы файл не разрастался.
+    foreach ($data as $key => $times) {
+        if (!is_array($times)) {
+            unset($data[$key]);
+            continue;
+        }
+        $fresh = [];
+        foreach ($times as $ts) {
+            if ((int)$ts > $now - $window) {
+                $fresh[] = (int)$ts;
+            }
+        }
+        if (empty($fresh)) {
+            unset($data[$key]);
+        } else {
+            $data[$key] = $fresh;
+        }
+    }
+
+    $key   = $ip !== '' ? $ip : 'unknown';
+    $times = $data[$key] ?? [];
+
+    if (count($times) >= $limit) {
+        return true;
+    }
+
+    $times[] = $now;
+    $data[$key] = $times;
+
+    safeFileWrite($path, json_encode($data, JSON_UNESCAPED_UNICODE));
+
+    return false;
+}
 
 if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
     $response['status'] = 'error';
@@ -26,6 +85,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Определяем модуль
     $module = trim($_POST['module'] ?? 'contacts');
     $moduleTitle = trim($_POST['module_title'] ?? '');
+
+    // Белый список модулей: неизвестное значение отклоняем.
+    if (!in_array($module, ['contacts', 'lead-form', 'quiz'], true)) {
+        echo json_encode([
+            'status'  => 'error',
+            'head'    => 'Ошибка',
+            'message' => 'Неизвестный модуль формы.',
+        ]);
+        exit;
+    }
+
+    // Honeypot: скрытое поле заполняют только боты. Отвечаем как при успехе,
+    // чтобы не подсказывать, что сработала защита.
+    if (trim((string)($_POST['website'] ?? '')) !== '') {
+        echo json_encode([
+            'status'  => 'success',
+            'head'    => 'Спасибо за обращение!',
+            'message' => 'Ваше обращение успешно отправлено.',
+        ]);
+        exit;
+    }
+
+    // Окно заполнения: метку ставит скрипт при загрузке формы. Прямой POST
+    // бота без JS оставляет opened_at = 0.
+    $openedAt = (int)($_POST['opened_at'] ?? 0);
+    $elapsed  = time() - $openedAt;
+    if ($openedAt <= 0 || $elapsed < 2 || $elapsed > 3600) {
+        echo json_encode([
+            'status'  => 'error',
+            'head'    => 'Форма устарела',
+            'message' => 'Обновите страницу и попробуйте снова.',
+        ]);
+        exit;
+    }
 
     // Общие поля
     $name = trim($_POST['name'] ?? '');
@@ -120,6 +213,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!empty($phone)) $body .= '<p><strong>Телефон:</strong> ' . htmlspecialchars($phone) . '</p>';
             if (!empty($message)) $body .= '<p><strong>Сообщение:</strong><br>' . nl2br(htmlspecialchars($message)) . '</p>';
             break;
+    }
+
+    // Лимит по IP: 3 письма за 10 минут. Считаем только заявки, прошедшие
+    // валидацию: опечатка в поле не должна блокировать посетителя на 10 минут.
+    if (mailer_rate_limited((string)($_SERVER['REMOTE_ADDR'] ?? ''))) {
+        http_response_code(429);
+        echo json_encode([
+            'status'  => 'error',
+            'head'    => 'Слишком часто',
+            'message' => 'Слишком много обращений. Попробуйте позже.',
+        ]);
+        exit;
     }
 
     $result = send_site_mail($subject, $body, $email, $name);
