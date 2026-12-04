@@ -36,9 +36,9 @@
         "author": "AlekSSLab"
     },
     "text": {
-        "name": "Произвольный HTML/текст",
+        "name": "Произвольный HTML\/текст",
         "icon": "icon-file-text",
-        "description": "Блок с произвольным HTML/текстом",
+        "description": "Блок с произвольным HTML\/текстом",
         "has_settings": true,
         "auto_unpack": false,
         "version": "1.0.1",
@@ -59,7 +59,7 @@
         "description": "Контактная информация, форма обратной связи и карта",
         "has_settings": true,
         "auto_unpack": false,
-        "version": "1.0.8",
+        "version": "1.0.9",
         "author": "AlekSSLab",
         "requires_mail": "form"
     },
@@ -77,9 +77,9 @@
         "icon": "icon-mail",
         "description": "Готовая форма обратной связи с настройками полей",
         "has_settings": true,
-        "version": "1.0.3",
-        "author": "AlekSSLab",
         "auto_unpack": false,
+        "version": "1.0.4",
+        "author": "AlekSSLab",
         "requires_mail": "module"
     },
     "stats": {
@@ -148,7 +148,7 @@
     "pricing": {
         "name": "Тарифная сетка",
         "icon": "icon-credit-card",
-        "description": "Тарифы с переключателем месячной/годовой оплаты",
+        "description": "Тарифы с переключателем месячной\/годовой оплаты",
         "has_settings": true,
         "auto_unpack": false,
         "version": "1.0.0",
@@ -178,7 +178,7 @@
         "description": "Интерактивный квиз для сбора данных и квалификации лидов",
         "has_settings": true,
         "auto_unpack": false,
-        "version": "1.0.3",
+        "version": "1.0.4",
         "author": "AlekSSLab",
         "requires_mail": "module"
     },
@@ -216,6 +216,15 @@
         "has_settings": true,
         "auto_unpack": false,
         "version": "1.0.1",
+        "author": "AlekSSLab"
+    },
+    "search": {
+        "name": "Поиск",
+        "icon": "icon-search",
+        "description": "Строка или иконка поиска по сайту",
+        "has_settings": true,
+        "auto_unpack": false,
+        "version": "1.0.0",
         "author": "AlekSSLab"
     }
 }

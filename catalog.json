@@ -1,6 +1,6 @@
 {
     "core": {
-        "version": "2.4.0",
+        "version": "2.4.1",
         "download_url": "https:\/\/github.com\/AlekSSLab\/alpin-cms\/releases\/latest"
     },
     "extensions": {
