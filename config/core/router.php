@@ -18,6 +18,7 @@ if (!defined('APP_ROOT')) {
  *   'template' => array|null, // Шаблон
  *   'isPreview' => bool,      // Режим предпросмотра
  *   'isNewPage' => bool,      // Найдена ли страница
+ *   'is404' => bool,          // Запрошена несуществующая страница
  *   'slug' => string,         // Текущий slug
  *   'usedModules' => array,   // Используемые модули
  *   'cacheAllowed' => bool    // Можно ли отдавать и писать кеш страницы
@@ -37,6 +38,7 @@ function resolve_route(): array {
 
     $isNewPage = false;
     $isPreview = false;
+    $is404 = false;
     $usedModules = [];
     $template = null;
     $page = null;
@@ -113,23 +115,43 @@ function resolve_route(): array {
         }
     }
 
-    // --- ЕСЛИ СТРАНИЦА НЕ НАЙДЕНА — РЕДИРЕКТ НА ГЛАВНУЮ ---
+    // --- СТРАНИЦА НЕ НАЙДЕНА: НАСТОЯЩИЙ 404 ---
+    // Редирект на главную подменял бы код ответа на 200: поисковики
+    // склеивали с главной любой мусорный URL, а битые ссылки не были видны
+    // ни в логах, ни в панели вебмастера. Отдаём 404 и не кешируем ответ.
     if (!$isNewPage) {
         if ($slug !== '') {
-            header('Location: /', true, 301);
-            exit;
+            http_response_code(404);
+            header('X-Robots-Tag: noindex, follow');
+
+            // Гибрид: страница из «Настройки сайта → SEO → Страница 404»,
+            // затем шаблон templates/404.php, затем минимальная заглушка
+            // в index.php. Статус не проверяем: страницу выбирает
+            // администратор явно, а isPageNoindex() исключает её из sitemap
+            // и поискового индекса.
+            $page404Id = (string)(getSettingsData()['page_404_id'] ?? '');
+            $notFoundPage = $page404Id !== '' ? loadPageById($page404Id) : null;
+            if ($notFoundPage) {
+                $page = applyPageDefaults($notFoundPage);
+                $template = loadTemplate($page['template'] ?? 'full-width');
+                $usedModules = getUsedModules($page);
+            }
+
+            $isNewPage = true;
+            $is404 = true;
+            $cacheAllowed = false;
+        } else {
+            // Заглушка для главной
+            $page = [
+                'id' => 'home',
+                'title' => 'Главная',
+                'template' => 'full-width',
+                'status' => 'published',
+                'zones' => ['main' => ['rows' => []]]
+            ];
+            $isNewPage = true;
+            $template = loadTemplate('full-width');
         }
-        
-        // Заглушка для главной
-        $page = [
-            'id' => 'home',
-            'title' => 'Главная',
-            'template' => 'full-width',
-            'status' => 'published',
-            'zones' => ['main' => ['rows' => []]]
-        ];
-        $isNewPage = true;
-        $template = loadTemplate('full-width');
     }
 
     return [
@@ -137,6 +159,7 @@ function resolve_route(): array {
         'template'    => $template,
         'isPreview'   => $isPreview,
         'isNewPage'   => $isNewPage,
+        'is404'       => $is404,
         'slug'        => $slug,
         'usedModules' => $usedModules,
         'cacheAllowed' => $cacheAllowed,

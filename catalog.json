@@ -328,17 +328,17 @@
             "type": "plugin",
             "name": "Поиск по сайту",
             "description": "Индекс опубликованных страниц, страница результатов \/search и модуль поиска для сайта",
-            "version": "1.0.5",
+            "version": "1.0.8",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_search.zip",
-            "sha256": "9be6e9f2eb9d36f3b4fea4f41007c20066075b7744b12e718aa7fd54259268cb"
+            "sha256": "a80f65a45552528c474bf04f8b4d55d2cb638a5618c393c061412d460bcae971"
         },
         "seo-tools": {
             "type": "plugin",
             "name": "SEO-инструменты",
             "description": "Генерация sitemap.xml и robots.txt: автообновление при изменении страниц, ручная пересборка и cron-задача.",
-            "version": "1.0.2",
+            "version": "1.0.3",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_seo-tools.zip",
-            "sha256": "621cb5318fb8b7c49d9a968a721baf8e951a9131c4fec43a4634827cd5a3d62d"
+            "sha256": "446bd0d26aec626bab165f9f1b432fdb2359b2dae6bca22191a3f5b48ebee4dc"
         },
         "trash": {
             "type": "plugin",

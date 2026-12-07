@@ -1277,12 +1277,88 @@ $page = findPageBySlugHistory('about');  // находит страницу с �
 
 ---
 
+### `isPageNoindex(array $page): bool`
+
+Возвращает `true`, если страница не должна индексироваться: у неё включён
+`meta.noindex` или она выбрана как «Страница 404» в настройках сайта
+(`page_404_id`). Правило общее — ядро выводит `<meta name="robots">`,
+плагины `seo-tools` и `search` исключают такие страницы из `sitemap.xml`
+и индекса. **Живёт в `functions.php`.**
+
+```php
+if (isPageNoindex($page)) {
+    // не индексируем
+}
+```
+
+---
+
 ### `getBaseUrl(): string`
 
 Возвращает `{protocol}://{host}` без слэша на конце. **Живёт в `functions.php`.**
 
 ```php
 $baseUrl = getBaseUrl();  // 'https://alpincms.ru'
+```
+
+---
+
+### `absoluteUrl(string $path = ''): string`
+
+Собирает абсолютный URL из пути относительно корня. База — `OG_URL` из настроек
+(если задан корректный `http(s)`-адрес, он же нормализует домен и схему), иначе
+`getBaseUrl()`. Нужна для canonical, `og:url`, картинок OG и JSON-LD: поисковики
+и соцсети принимают только абсолютные адреса. **Живёт в `functions.php`.**
+
+```php
+absoluteUrl();            // 'https://alpincms.ru/'
+absoluteUrl('about');     // 'https://alpincms.ru/about'
+absoluteUrl('/img/a.png'); // 'https://alpincms.ru/img/a.png'
+```
+
+---
+
+### `buildOrganizationSchema(): array`
+
+Схема `Organization` для JSON-LD из «Настроек сайта»: имя (без HTML), `url`,
+`logo`, `telephone`, `email`, `address` (`PostalAddress`) и `sameAs` из соцсетей.
+Пустые поля в схему не попадают. Возвращает массив — плагин может дополнить
+его своими полями перед выводом. **Живёт в `functions.php`.**
+
+### `buildWebSiteSchema(): array`
+
+Схема `WebSite`: имя, `url`, `inLanguage: ru`. **Живёт в `functions.php`.**
+
+### `renderJsonLd(array $data): string`
+
+Выводит схему как `<script type="application/ld+json">`. `JSON_HEX_TAG`
+превращает `<` и `>` в `\u003C` / `\u003E`, поэтому значение не может закрыть
+script-блок раньше времени. На пустом массиве возвращает пустую строку.
+**Живёт в `functions.php`.**
+
+```php
+echo renderJsonLd(buildWebSiteSchema());
+```
+
+Ядро выводит `Organization` и `WebSite` в `<head>` на всех страницах, кроме 404
+и preview. `BreadcrumbList` отдельно не дублируется: `renderBreadcrumbs()` уже
+отдаёт его микроразметкой.
+
+---
+
+### `syncCustomCssFile(): string`
+
+Пишет поле `custom_css` из настроек в `css/custom.css` и возвращает URL
+`css/custom.css?v=filemtime`. Файл перезаписывается, только если отсутствует
+или отличается по содержимому. Возвращает `''`, когда CSS пуст или файл
+записать нельзя, — тогда вызывающий выводит стили инлайном. Плагин со своей
+страницей (как `search`) вызывает её сам. **Живёт в `functions.php`.**
+
+```php
+$customCssUrl = syncCustomCssFile();
+if ($customCssUrl !== '') {
+    echo '<link href="' . e($customCssUrl) . '" rel="stylesheet">';
+}
 ```
 
 ---

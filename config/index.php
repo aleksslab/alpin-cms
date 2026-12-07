@@ -169,7 +169,7 @@ if ($isAuth) {
     <title>Конфигурация системы | <?php echo e(strip_tags(SITE_NAME)); ?></title>
     <link href="css/config.css?v=<?php echo filemtime('css/config.css'); ?>" rel="stylesheet" type="text/css"/>
     <link href="/fonts/lucide.css?v=<?php echo @filemtime(APP_ROOT . '/fonts/lucide.css'); ?>" rel="stylesheet" type="text/css"/>
-    <script src="js/tailwindcss.js" type="text/javascript"></script>
+    <script src="../js/tailwind.js?v=<?php echo @filemtime(APP_ROOT . '/js/tailwind.js'); ?>" type="text/javascript"></script>
     <script>
         // Свёрнутое меню включаем до первой отрисовки, иначе сайдбар «прыгает».
         (function () {

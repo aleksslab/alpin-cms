@@ -19,6 +19,7 @@ $isNewPage   = $routeData['isNewPage'];
 $slug        = $routeData['slug'];
 $usedModules = $routeData['usedModules'];
 $cacheAllowed = $routeData['cacheAllowed'] ?? false;
+$is404       = $routeData['is404'] ?? false;
 
 // --- Получаем настройки для хедера и футера ---
 $settings = function_exists('getSettingsData') ? getSettingsData() : [];
@@ -34,11 +35,43 @@ $copyrightText = !empty($settings['footer_copyright']) ? trim($settings['footer_
 $customCss = $settings['custom_css'] ?? SITE_CUSTOM_CSS;
 $customJs = $settings['custom_js'] ?? SITE_CUSTOM_JS;
 
+// Пользовательский CSS отдаём отдельным файлом: инлайновый <style> браузер
+// не кеширует. Если файл записать нельзя — работает прежний инлайн.
+$customCssUrl = syncCustomCssFile();
+$customCss = $customCssUrl === '' ? (string)$customCss : '';
+
 // Значения вставляются в <style>/<script> как есть. Закрывающий тег внутри
 // кода закрыл бы блок раньше времени и открыл HTML-инъекцию, поэтому
 // экранируем его (в CSS/JS обратный слэш перед «/» допустим).
 $customCss = is_string($customCss) ? str_ireplace('</style', '<\/style', $customCss) : '';
 $customJs  = is_string($customJs) ? str_ireplace('</script', '<\/script', $customJs) : '';
+
+// --- 404: страницы в CMS нет — отдаём templates/404.php ---
+// Роутер уже выставил код ответа 404 и noindex. Порядок фолбэков:
+// страница "404" из CMS (рендерится ниже обычным путём) → templates/404.php
+// → минимальная заглушка без зависимостей от кеша и модулей.
+if ($is404 && empty($page)) {
+    $notFoundTemplate = APP_ROOT . '/templates/404.php';
+
+    if (file_exists($notFoundTemplate)) {
+        include $notFoundTemplate;
+        exit;
+    }
+
+    header('Content-Type: text/html; charset=UTF-8');
+    echo '<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
+        . '<meta name="robots" content="noindex, follow">'
+        . '<title>Страница не найдена — ' . e($siteNamePlain) . '</title>'
+        . '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;'
+        . 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;'
+        . 'background:#f8fafc;color:#334155;text-align:center;padding:24px}'
+        . 'h1{font-size:32px;margin:0 0 12px;color:#0f172a}p{margin:0 0 24px}'
+        . 'a{color:#10b981;font-weight:600;text-decoration:none}a:hover{text-decoration:underline}</style>'
+        . '</head><body><div><h1>404</h1><p>Страница не найдена.</p>'
+        . '<a href="/">Вернуться на главную</a></div></body></html>';
+    exit;
+}
 
 // ===== КЕШИРОВАНИЕ СТРАНИЦ =====
 $cacheEnabled = $settings['cache_enabled'] ?? false;
@@ -71,8 +104,12 @@ if ($cacheEnabled && !$isPreview && $cacheAllowed && file_exists($cacheFile)) {
 // Если кеша нет или он устарел — начинаем буферизацию
 ob_start();
 
-// Определяем текущий URL для OG
-$currentUrl = getBaseUrl() . ($slug ? '/' . $slug : '');
+// Абсолютный адрес текущей страницы. База — OG_URL из настроек (заодно
+// нормализует домен и схему), иначе реальный хост запроса.
+$currentUrl = absoluteUrl((string)($page['slug'] ?? $slug));
+
+// canonical для 404 и preview не выводим: такие адреса не для индексации
+$canonicalUrl = ($is404 || $isPreview) ? '' : $currentUrl;
 
 // Мета-данные страницы с приоритетом на глобальные настройки
 $pageTitle = !empty(SITE_META_TITLE) ? SITE_META_TITLE : ($page['title'] ?? 'Название компании');
@@ -81,16 +118,27 @@ $pageTitle = apply_filters('page_title', $pageTitle, $page);
 $pageDesc = !empty(SITE_META_DESCRIPTION) ? SITE_META_DESCRIPTION : ($page['meta']['description'] ?? '');
 $pageKeywords = !empty(SITE_META_KEYWORDS) ? SITE_META_KEYWORDS : ($page['meta']['keywords'] ?? '');
 
+// 404: служебный заголовок важнее глобального SEO-шаблона, иначе страница
+// «не найдена» уходила бы в выдачу с title и описанием главной.
+if ($is404) {
+    $pageTitle = $page['title'] ?? 'Страница не найдена';
+    $pageDesc = $page['meta']['description'] ?? '';
+    $pageKeywords = '';
+}
+
 // OG данные с приоритетом на глобальные настройки
 $ogTitle = !empty(OG_TITLE) ? OG_TITLE : $pageTitle;
 $ogDesc = !empty(OG_DESCRIPTION) ? OG_DESCRIPTION : $pageDesc;
+// Соцсети принимают только абсолютный адрес картинки
 $ogImage = !empty(OG_IMAGE) ? OG_IMAGE : $site_logo;
-$ogUrl = !empty(OG_URL) ? OG_URL : $currentUrl;
+$ogImage = $ogImage !== '' ? absoluteUrl($ogImage) : '';
+// og:url — адрес конкретной страницы, а не корень сайта
+$ogUrl = $is404 ? absoluteUrl() : $currentUrl;
 
 // Twitter данные
 $twitterTitle = !empty(TWITTER_TITLE) ? TWITTER_TITLE : $ogTitle;
 $twitterDesc = !empty(TWITTER_DESCRIPTION) ? TWITTER_DESCRIPTION : $ogDesc;
-$twitterImage = !empty(TWITTER_IMAGE) ? TWITTER_IMAGE : $ogImage;
+$twitterImage = !empty(TWITTER_IMAGE) ? absoluteUrl(TWITTER_IMAGE) : $ogImage;
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -103,6 +151,14 @@ $twitterImage = !empty(TWITTER_IMAGE) ? TWITTER_IMAGE : $ogImage;
     <!-- Основные SEO -->
     <title><?php echo e($pageTitle); ?></title>
     <meta name="description" content="<?php echo e($pageDesc); ?>">
+    <?php if ($isPreview): ?>
+        <meta name="robots" content="noindex, nofollow">
+    <?php elseif ($is404 || (!empty($page) && isPageNoindex($page))): ?>
+        <meta name="robots" content="noindex, follow">
+    <?php endif; ?>
+    <?php if ($canonicalUrl !== ''): ?>
+        <link rel="canonical" href="<?php echo e($canonicalUrl); ?>">
+    <?php endif; ?>
     <?php if (!empty($pageKeywords)): ?>
         <meta name="keywords" content="<?php echo e($pageKeywords); ?>">
     <?php endif; ?>
@@ -111,6 +167,8 @@ $twitterImage = !empty(TWITTER_IMAGE) ? TWITTER_IMAGE : $ogImage;
     <meta property="og:title" content="<?php echo e($ogTitle); ?>">
     <meta property="og:description" content="<?php echo e($ogDesc); ?>">
     <meta property="og:type" content="website">
+    <meta property="og:site_name" content="<?php echo e($siteNamePlain); ?>">
+    <meta property="og:locale" content="ru_RU">
     <?php if (!empty($ogImage)): ?>
         <meta property="og:image" content="<?php echo e($ogImage); ?>">
     <?php endif; ?>
@@ -121,6 +179,15 @@ $twitterImage = !empty(TWITTER_IMAGE) ? TWITTER_IMAGE : $ogImage;
     <?php if (!empty($twitterImage)): ?>
         <meta name="twitter:image" content="<?php echo e($twitterImage); ?>">
     <?php endif; ?>
+
+    <?php
+        // JSON-LD: Organization и WebSite. BreadcrumbList уже размечен
+        // микроразметкой в renderBreadcrumbs() — второй формат не дублируем.
+        if (!$is404 && !$isPreview) {
+            echo renderJsonLd(buildOrganizationSchema());
+            echo renderJsonLd(buildWebSiteSchema());
+        }
+    ?>
     
     <?php if (!empty($site_favicon)): ?>
         <link rel="icon" type="image/png" href="/<?php echo e($site_favicon); ?>">
@@ -141,7 +208,7 @@ $twitterImage = !empty(TWITTER_IMAGE) ? TWITTER_IMAGE : $ogImage;
     <link href="css/style.css?v=<?php echo @filemtime(APP_ROOT . '/css/style.css'); ?>" rel="stylesheet" type="text/css"/>
     <link href="css/theme.css?v=<?php echo @filemtime(APP_ROOT . '/css/theme.css'); ?>" rel="stylesheet" type="text/css"/>
     <link href="fonts/lucide.css?v=<?php echo @filemtime(APP_ROOT . '/fonts/lucide.css'); ?>" rel="stylesheet" type="text/css"/>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="js/tailwind.js?v=<?php echo @filemtime(APP_ROOT . '/js/tailwind.js'); ?>"></script>
 
     <?php
         // Палитры из настроек. Fallback — если theme.light/theme.dark нет.
@@ -160,6 +227,9 @@ $twitterImage = !empty(TWITTER_IMAGE) ? TWITTER_IMAGE : $ogImage;
         }
         <?php echo $customCss; ?>
     </style>    
+    <?php if ($customCssUrl !== ''): ?>
+        <link href="<?php echo e($customCssUrl); ?>" rel="stylesheet" type="text/css"/>
+    <?php endif; ?>
     
     <?php  
         // В preview-режиме отключаем объединение ассетов,
@@ -245,7 +315,7 @@ if ($cacheEnabled && !$isPreview && $cacheAllowed) {
             @unlink($tmpCache);
         }
     }
-} elseif ($cacheEnabled && !$isPreview && file_exists($cacheFile)) {
+} elseif ($cacheEnabled && !$isPreview && !$is404 && file_exists($cacheFile)) {
     // Страница снята с публикации или удалена — старый кеш больше не нужен.
     @unlink($cacheFile);
 }

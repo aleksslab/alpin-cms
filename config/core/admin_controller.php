@@ -520,6 +520,12 @@ function handleSaveSettings(): array {
         $footerVariant = 'default';
     }
 
+    // Страница 404: пусто — отдавать встроенный шаблон templates/404.php
+    $page404Id = trim((string)($_POST['set_page_404_id'] ?? ''));
+    if ($page404Id !== '' && (!isValidId($page404Id) || !loadPageById($page404Id))) {
+        $page404Id = '';
+    }
+
     $siteSettings = [
         // БЛОК 1: Контактная информация
         'name'    => $name,
@@ -560,6 +566,7 @@ function handleSaveSettings(): array {
         'meta_title'       => trim($_POST['set_meta_title'] ?? ''),
         'meta_description' => trim($_POST['set_meta_description'] ?? ''),
         'meta_keywords'    => trim($_POST['set_meta_keywords'] ?? ''),
+        'page_404_id'      => $page404Id,
         
         // БЛОК 7: Расширенные SEO (Open Graph + Twitter)
         'og_title'            => trim($_POST['set_og_title'] ?? ''),
@@ -635,6 +642,19 @@ function handleSaveSettings(): array {
 
     if (saveData('settings', $newSettings)) {
         logAction('settings_save', 'Настройки сайта обновлены', 'INFO');
+
+        // Пользовательский CSS — отдельным файлом: инлайновый <style> браузер
+        // не кеширует. Пустое значение удаляет файл, иначе на сайте остались бы
+        // старые стили, которых в настройках уже нет.
+        $customCssFile = APP_ROOT . '/css/custom.css';
+        $customCssValue = (string)($newSettings['custom_css'] ?? '');
+        if (trim($customCssValue) !== '') {
+            if (!safeFileWrite($customCssFile, $customCssValue)) {
+                logAction('settings_save', 'Не удалось записать css/custom.css', 'ERROR');
+            }
+        } elseif (is_file($customCssFile) && !@unlink($customCssFile)) {
+            logAction('settings_save', 'Не удалось удалить css/custom.css', 'ERROR');
+        }
 
         // Плагины: настройки сохранены (SEO, кеш, .min и т.п.)
         do_action('settings_saved', $oldSettings, $newSettings);
@@ -2018,6 +2038,9 @@ function handleSaveMenu(): array {
     // Сохраняем файл через встроенную атомарную функцию ядра
     if (saveMenu($id, $menuData)) {
         logAction('menu_save', 'Меню "' . $menuName . '" сохранено (ID: ' . $id . ')', 'INFO');
+        // Меню рендерится в кешируемый HTML страниц — иначе правка
+        // появится на сайте только после истечения TTL.
+        clearPageCache();
         setFlash('Меню "' . $menuName . '" успешно сохранено!');
         // Перенаправляем на актуальный ID (в случае переименования он будет новым)
         header('Location: ?tab=menu&action=edit&id=' . $id);
@@ -2068,6 +2091,8 @@ function handleSetMainMenu(): void {
     }
     
     saveData('settings', $settings);
+    // Главное меню выводится в шапке на всех страницах — сбрасываем кеш целиком.
+    clearPageCache();
     header('Location: ?tab=menu');
     exit;
 }
@@ -2120,6 +2145,8 @@ function handleDeleteMenu(): void {
             logAction('menu_trash', 'Меню "' . $menu['name'] . '" перемещено в корзину (ID: ' . $menuId . ')', 'INFO');
             setFlash('Меню "' . $menu['name'] . '" перемещено в корзину.');
         }
+        // Удалённое меню всё ещё может быть в кеше, а его пункты — в шапке.
+        clearPageCache();
     } else {
         $action = $permanent ? 'menu_delete' : 'menu_trash';
         $verb   = $permanent ? 'удаления' : 'перемещения в корзину';

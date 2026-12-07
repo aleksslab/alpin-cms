@@ -30,6 +30,31 @@
                 </div>
             </div>
 
+            <div class="editor-row">
+                <div class="editor-field">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Страница 404</label>
+                    <select name="set_page_404_id" class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[var(--primary-color)]">
+                        <option value="">— Встроенный шаблон —</option>
+                        <?php
+                        // Страница, которая отдаётся с кодом 404. В sitemap
+                        // и поиск не попадает: isPageNoindex() считает её служебной.
+                        $page404Id = (string)($settingsData['page_404_id'] ?? '');
+                        $page404Options = getPagesList();
+                        usort($page404Options, function ($a, $b) {
+                            return strcmp((string)$a['title'], (string)$b['title']);
+                        });
+                        foreach ($page404Options as $pageOption):
+                        ?>
+                            <option value="<?php echo e($pageOption['id']); ?>" <?php echo $pageOption['id'] === $page404Id ? 'selected' : ''; ?>>
+                                <?php echo e($pageOption['title']); ?>
+                                (<?php echo e(!empty($pageOption['slug']) ? '/' . $pageOption['slug'] : '/'); ?>)
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="text-[10px] text-slate-400 mt-1">Отдаётся при несуществующем адресе. Не попадает в sitemap и поиск по сайту. Пусто — встроенный шаблон.</p>
+                </div>
+            </div>
+
             <!-- Технический SEO (плагин seo-tools) -->
             <?php render_plugin_settings('seo', 'after'); ?>
         </div>

@@ -103,6 +103,153 @@ function getBaseUrl(): string {
 }
 
 /**
+ * Собирает абсолютный URL из пути относительно корня сайта.
+ *
+ * База — `OG_URL` из настроек (если задан корректный http(s)-адрес), иначе
+ * `getBaseUrl()`. Нужна для canonical, `og:url`, `og:image` и JSON-LD:
+ * поисковики и соцсети принимают только абсолютные адреса.
+ *
+ * @param string $path Путь относительно корня: 'page', '/page', 'uploads/a.jpg'
+ * @return string Абсолютный URL без двойных слэшей
+ */
+function absoluteUrl(string $path = ''): string {
+    $base = defined('OG_URL') ? trim((string)OG_URL) : '';
+    if ($base === '' || !preg_match('#^https?://#i', $base)) {
+        $base = getBaseUrl();
+    }
+
+    $base = rtrim($base, '/');
+    $path = trim(str_replace('\\', '/', $path), '/');
+
+    return $path === '' ? $base . '/' : $base . '/' . $path;
+}
+
+/**
+ * Схема `Organization` для JSON-LD.
+ *
+ * Берёт данные из «Настройки сайта»: имя, адрес, телефон, e-mail, логотип
+ * и соцсети (`sameAs`). Возвращает массив, чтобы плагины могли дополнить
+ * его своими полями перед выводом.
+ *
+ * @return array Готовый к `json_encode()` массив схемы
+ */
+function buildOrganizationSchema(): array {
+    $settings = getSettingsData();
+
+    $schema = [
+        '@context' => 'https://schema.org',
+        '@type'    => 'Organization',
+        'name'     => getPlainText(),
+        'url'      => absoluteUrl(),
+    ];
+
+    $logo = trim((string)($settings['logo'] ?? ''));
+    if ($logo !== '') {
+        $schema['logo'] = absoluteUrl($logo);
+    }
+
+    $phone = trim((string)($settings['phone'] ?? ''));
+    if ($phone !== '') {
+        $schema['telephone'] = $phone;
+    }
+
+    $email = trim((string)($settings['email'] ?? ''));
+    if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $schema['email'] = $email;
+    }
+
+    $address = trim((string)($settings['address'] ?? ''));
+    if ($address !== '') {
+        $schema['address'] = [
+            '@type'         => 'PostalAddress',
+            'streetAddress' => $address,
+        ];
+    }
+
+    // sameAs — только абсолютные адреса соцсетей
+    $sameAs = [];
+    foreach (getSavedSocials() as $social) {
+        $url = trim((string)($social['url'] ?? ''));
+        if ($url !== '' && preg_match('#^https?://#i', $url)) {
+            $sameAs[] = $url;
+        }
+    }
+    if (!empty($sameAs)) {
+        $schema['sameAs'] = array_values(array_unique($sameAs));
+    }
+
+    return $schema;
+}
+
+/**
+ * Схема `WebSite` для JSON-LD.
+ *
+ * @return array Готовый к `json_encode()` массив схемы
+ */
+function buildWebSiteSchema(): array {
+    return [
+        '@context'   => 'https://schema.org',
+        '@type'      => 'WebSite',
+        'name'       => getPlainText(),
+        'url'        => absoluteUrl(),
+        'inLanguage' => 'ru',
+    ];
+}
+
+/**
+ * Выводит массив схемы как `<script type="application/ld+json">`.
+ *
+ * `JSON_HEX_TAG` превращает `<` и `>` в `\u003C` / `\u003E`, поэтому
+ * значение не может закрыть script-блок раньше времени.
+ *
+ * @param array $data Массив схемы JSON-LD
+ * @return string HTML-блок или пустая строка, если схема пуста
+ */
+function renderJsonLd(array $data): string {
+    if (empty($data)) {
+        return '';
+    }
+
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG);
+    if ($json === false) {
+        return '';
+    }
+
+    return '<script type="application/ld+json">' . $json . '</script>' . "\n";
+}
+
+/**
+ * Синхронизирует `css/custom.css` с полем «Пользовательский CSS» из настроек.
+ *
+ * Инлайновый `<style>` на каждой странице не кешируется браузером, поэтому
+ * пользовательский CSS живёт отдельным файлом и отдаётся с `?v=filemtime`.
+ * При сохранении настроек файл пишется сразу, здесь — страховка: файла может
+ * не быть после обновления со старой версии или он мог разойтись с настройками.
+ *
+ * @return string URL файла с версией или '' — тогда вызывающий выводит CSS инлайном
+ */
+function syncCustomCssFile(): string {
+    $settings = getSettingsData();
+    $css = (string)($settings['custom_css'] ?? '');
+
+    if (trim($css) === '') {
+        return '';
+    }
+
+    $path = APP_ROOT . '/css/custom.css';
+
+    if (!is_file($path) || @file_get_contents($path) !== $css) {
+        // Не записалось (права, только чтение) — вернём '', вызывающий выведет инлайном
+        if (!safeFileWrite($path, $css)) {
+            return '';
+        }
+        clearstatcache(true, $path);
+    }
+
+    return 'css/custom.css?v=' . (int)@filemtime($path);
+}
+
+/**
  * Возвращает строку с атрибутами lazy-загрузки для <img>.
  * Пустая строка, если lazy отключён в настройках.
  *
@@ -443,6 +590,27 @@ function applyPageDefaults(array $page): array {
         $page['rows'] = [];
     }
     return $page;
+}
+
+/**
+ * Нужно ли закрыть страницу от индексации.
+ *
+ * Служебная страница 404 и страницы с `meta.noindex` не должны попадать
+ * в `sitemap.xml` и поисковый индекс. Правило общее: ядро выводит
+ * `<meta name="robots">`, плагины `seo-tools` и `search` его учитывают.
+ *
+ * @param array $page Данные страницы
+ * @return bool true, если страница не индексируется
+ */
+function isPageNoindex(array $page): bool {
+    if (!empty($page['meta']['noindex'])) {
+        return true;
+    }
+
+    // Страница, выбранная в настройках как 404, — служебная
+    $page404Id = (string)(getSettingsData()['page_404_id'] ?? '');
+
+    return $page404Id !== '' && (string)($page['id'] ?? '') === $page404Id;
 }
 
 /**

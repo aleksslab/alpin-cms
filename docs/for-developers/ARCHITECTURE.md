@@ -294,25 +294,50 @@ if (!$isPreview) {
 ```php
 if (!$isNewPage) {
     if ($slug !== '') {
-        header('Location: /', true, 301);
-        exit;
-    }
+        http_response_code(404);
+        header('X-Robots-Tag: noindex, follow');
 
-    // Заглушка для главной, если home.json отсутствует
-    $page = [
-        'id'       => 'home',
-        'title'    => 'Главная',
-        'template' => 'full-width',
-        'status'   => 'published',
-        'zones'    => ['main' => ['rows' => []]]
-    ];
-    $isNewPage = true;
-    $template = loadTemplate('full-width');
+        // Гибрид: страница из настроек → templates/404.php → заглушка в index.php
+        $page404Id = (string)(getSettingsData()['page_404_id'] ?? '');
+        $notFoundPage = $page404Id !== '' ? loadPageById($page404Id) : null;
+        if ($notFoundPage) {
+            $page = applyPageDefaults($notFoundPage);
+            $template = loadTemplate($page['template'] ?? 'full-width');
+            $usedModules = getUsedModules($page);
+        }
+
+        $isNewPage = true;
+        $is404 = true;
+        $cacheAllowed = false;
+    } else {
+        // Заглушка для главной, если home.json отсутствует
+        $page = [
+            'id'       => 'home',
+            'title'    => 'Главная',
+            'template' => 'full-width',
+            'status'   => 'published',
+            'zones'    => ['main' => ['rows' => []]]
+        ];
+        $isNewPage = true;
+        $template = loadTemplate('full-width');
+    }
 }
 ```
 
 **Логика:**
-- **Несуществующий slug** (`/nonexistent`) → **301** на главную.
+- **Несуществующий slug** (`/nonexistent`) → **404** с `X-Robots-Tag: noindex, follow`.
+  Редиректа на главную нет: он подменял код ответа на 200, из-за чего поисковики
+  склеивали с главной любой мусорный URL, а битые ссылки не были видны ни в логах,
+  ни в панели вебмастера.
+- **Источник разметки по приоритету:** страница, выбранная в «Настройки сайта →
+  SEO → Страница 404» (рендерится обычным путём) → `templates/404.php` →
+  минимальная заглушка в `index.php`.
+- **Страница выбирается явно** и читается через `loadPageById()` без проверки
+  статуса: администратор сам решает, что отдавать. `isPageNoindex()` исключает
+  её из `sitemap.xml` и поискового индекса — плагины `seo-tools` и `search`
+  спрашивают это правило у ядра.
+- **404 не кешируется** (`cacheAllowed = false`): ключ кеша — произвольный slug
+  запроса, иначе любой мусорный URL создавал бы файл в `cache/pages/`.
 - **Главная (`/`), но `home.json` отсутствует** → отдаётся заглушка.
 - **Главная снята с публикации** (`draft`/`archived` или наступил `unpublish_at`) →
   тоже заглушка, кеш страницы не используется.
@@ -362,14 +387,31 @@ ob_start();  // начало буферизации
   при выдаче она заменяется на токен текущей сессии. Иначе форма с закешированной
   страницы не проходила бы проверку у других посетителей.
 
-### 8. Мета-данные и OG
+### 8. Мета-данные, canonical и JSON-LD
 
 ```php
 $pageTitle = !empty(SITE_META_TITLE) ? SITE_META_TITLE : ($page['title'] ?? 'Название компании');
-$ogUrl = !empty(OG_URL) ? OG_URL : $currentUrl;
+
+// Абсолютный адрес страницы. База — OG_URL (нормализует домен и схему),
+// иначе реальный хост запроса.
+$currentUrl   = absoluteUrl((string)($page['slug'] ?? $slug));
+$canonicalUrl = ($is404 || $isPreview) ? '' : $currentUrl;
+$ogUrl        = $is404 ? absoluteUrl() : $currentUrl;
 ```
 
 **Данные страницы** имеют **приоритет** ниже глобальных настроек — если в настройках SEO указано, оно перекрывает.
+
+**В `<head>` выводится:**
+- `rel="canonical"` — адрес конкретной страницы; у 404 и preview не выводится;
+- `og:url` — тот же постраничный адрес (раньше сюда всегда попадал корень сайта);
+- `og:site_name` (имя без HTML), `og:locale` = `ru_RU`;
+- `og:image` / `twitter:image` — абсолютные адреса;
+- JSON-LD `Organization` и `WebSite` — на всех страницах, кроме 404 и preview;
+- `meta robots` — `noindex, follow` у 404 и noindex-страниц,
+  `noindex, nofollow` у preview.
+
+`BreadcrumbList` в JSON-LD не дублируется: `renderBreadcrumbs()` уже размечен
+микроразметкой Schema.org со всеми `position`.
 
 ### 9. Рендер
 
@@ -419,7 +461,8 @@ echo $html;
 **Неопубликованная страница** тоже не пишется в кеш, а её старый файл удаляется.
 
 **Сброс кеша:** сохранение страницы чистит только её кеш
-(`clearPageCacheById()`), сохранение настроек — весь (`clearPageCache()`).
+(`clearPageCacheById()`), сохранение настроек и любая работа с меню — весь
+(`clearPageCache()`): меню рендерится в кешируемый HTML шапки на всех страницах.
 
 ### Схема (кратко)
 
@@ -436,7 +479,7 @@ HTTP-запрос
     │               └─ loadPage(slug)
     │                       ├─ Прямой файл → рендер
     │                       ├─ slug_history → 301 → рендер
-    │                       └─ Не найдено → 301 на главную
+    │                       └─ Не найдено → 404 (страница CMS → templates/404.php → заглушка)
     │
     ├─→ Кеш (только если !$isPreview)
     │       ├─ HIT → readfile + exit
@@ -794,6 +837,46 @@ config/modules/previews/{id}.png  # Превью
 - **Склейка всех CSS**/**JS модулей страницы**.
 - **При** `assets_combine = true`.
 - **Очистка при обновлении модуля**/**настроек**.
+
+### Пользовательский CSS
+
+`css/custom.css` — поле «Пользовательский CSS» из «Настроек сайта»:
+
+- **Пишется при сохранении настроек** (`handleSaveSettings()`) через
+  `safeFileWrite()`; пустое значение удаляет файл, чтобы на сайте не остались
+  стили, которых в настройках уже нет.
+- **`syncCustomCssFile()`** — страховка на рендере: если файла нет (обновление
+  со старой версии, файл удалили) или он разошёлся с настройками, функция
+  перезаписывает его и возвращает `css/custom.css?v=filemtime`.
+- **Инлайн — запасной вариант.** `syncCustomCssFile()` вернула `''` (CSS пуст
+  или файл записать нельзя) — CSS выводится в `<style>`, как раньше.
+- **Зачем.** Инлайновый `<style>` не кешируется браузером и едет в каждом HTML.
+  Отдельный файл отдаётся статикой с `?v=filemtime` и `Cache-Control: immutable`.
+- **Тот же файл на `/search`**: страница плагина `search` формирует свой `<head>`,
+  поэтому ссылку выводит сама.
+- **В git не попадает** — правило `/css/*.css`.
+
+### Tailwind
+
+`js/tailwind.js` — браузерная сборка Tailwind **v3.4.17** (Play CDN), лежит в
+репозитории и подключается локально в трёх местах: `index.php`, `config/index.php`
+и страница `/search` плагина `search`. Внешних `cdn.tailwindcss.com` в коде нет.
+
+- **Почему не скомпилированный CSS.** Конструктор даёт свободный ввод классов:
+  `row-class-input` (`config/modules/pages/row.php`), классы колонок и
+  `settings.class` модулей. Статическая сборка молча теряла бы классы, которых
+  не было в разметке на момент сборки, — пользователь видел бы класс в HTML
+  без стиля и без ошибки.
+- **Одна версия на фронт и админку.** До 2.4.2 админка тянула собственную
+  копию **v4.3.2** (`config/js/tailwindcss.js`), где `!important` пишется
+  суффиксом (`hidden!`), поэтому 260 классов вида `!hidden` в админке не
+  применялись. Копия удалена, админка работает на v3.
+- **Кеш.** Отдаётся как статика с `?v=filemtime` и `Cache-Control: immutable`.
+- **Консоль.** Скрипт печатает своё предупреждение «should not be used in
+  production» — это текст внутри самой сборки, на работу не влияет.
+- **Если понадобится скорость.** Возможный следующий шаг — скомпилировать CSS
+  для штатной разметки и подключать JIT только на страницах, где в
+  `settings.class` встретился класс вне манифеста сборки.
 
 ### Изображения (WebP)
 

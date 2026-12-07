@@ -55,6 +55,7 @@ config/plugins/my-plugin/
 - При установке плагина (из ZIP) ядро **копирует** `site/style.css` в `css/{id}.css`, а `site/script.js` в `js/{id}.js`. В самом плагине вы подключаете их по этим путям (например, `css/dark-theme.css`).
 - Если плагину нужны стили или скрипты в **админке**, они кладутся в папку `admin/`. При установке `admin/style.css` копируется в `config/css/{id}.css`, а `admin/script.js` — в `config/js/{id}.js`. Подключать их нужно самостоятельно в `admin-page.php` (или другом фрагменте) по путям `css/{id}.css` и `js/{id}.js` — относительно `config/index.php`.
 - При удалении плагина скопированные файлы сайта и админки (включая `.min`-варианты) автоматически удаляются.
+- **Tailwind уже подключён ядром** — `js/tailwind.js` (v3.4.17). Плагин, который выводит собственную страницу со своим `<head>` (как `search` для `/search`), подключает его сам: `<script src="js/tailwind.js?v=<?php echo @filemtime(APP_ROOT . '/js/tailwind.js'); ?>"></script>`. Свой `<script src="https://cdn.tailwindcss.com">` не добавляйте — версия разъедется с ядром.
 
 **Куда устанавливается:** плагины лежат в `config/plugins/` (защищено `.htaccess`). Не путать с **модулями** (`modules/*.php`) — модули выводят контент на сайте, плагины меняют логику ядра.
 
