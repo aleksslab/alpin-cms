@@ -256,9 +256,9 @@
             "type": "plugin",
             "name": "Тёмная тема",
             "description": "Добавляет возможность переключать тёмную тему на сайте.",
-            "version": "1.0.4",
+            "version": "1.0.5",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_dark-theme.zip",
-            "sha256": "d40a15941c7010df00973815ea26e1f800a9e8a3efa6b9ecace11fd293add31d"
+            "sha256": "6aff909c4061cb5f8a54094a9f1b92b19290e69b731d38df06fbfd4ad854d792"
         },
         "filemanager": {
             "type": "plugin",
@@ -280,9 +280,9 @@
             "type": "plugin",
             "name": "Логи системы",
             "description": "Просмотр и настройка журнала действий администратора",
-            "version": "1.0.5",
+            "version": "1.0.6",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_logs.zip",
-            "sha256": "074381d4182d97ac6497d8645ee8a6d27f129b3db249fbdd4f9ee65086f46f59"
+            "sha256": "56b5d7337b9bf0c5af71998f9ddb77bd5f3a58e1bc9043777a7d79f5ff56feee"
         },
         "maintenance": {
             "type": "plugin",
@@ -352,9 +352,9 @@
             "type": "plugin",
             "name": "Обновления",
             "description": "Проверка новых версий ядра, модулей и плагинов",
-            "version": "0.9.3",
+            "version": "0.9.4",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_updates.zip",
-            "sha256": "c2e55b5ec994f835b06fc62a48d80bcdeae08bcee9512f0ba04845d775baf88b"
+            "sha256": "637f5797d9e6d75daf73e023c5b655aeb6436160c892c97bfa65b7396871f622"
         }
     }
 }

@@ -47,7 +47,7 @@ $mailLastError   = trim((string)($mailConfig['last_error'] ?? ''));
                 на сайте не выводятся.
             </p>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2! gap-4 items-start">
+            <div class="grid grid-cols-1 lg:!grid-cols-2 gap-4 items-start">
                 <div class="editor-field">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">SMTP-хост</label>
                     <input type="text" name="mail_host" value="<?php echo e($mailConfig['host'] ?? ''); ?>"
@@ -62,7 +62,7 @@ $mailLastError   = trim((string)($mailConfig['last_error'] ?? ''));
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2! gap-4 items-start">
+            <div class="grid grid-cols-1 lg:!grid-cols-2 gap-4 items-start">
                 <div class="editor-field">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Шифрование</label>
                     <select name="mail_encryption" id="js-mail-encryption" class="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-xl text-base text-slate-800 focus:outline-none focus:border-[var(--primary-color)]">
@@ -81,7 +81,7 @@ $mailLastError   = trim((string)($mailConfig['last_error'] ?? ''));
                 </div>
             </div>
 
-            <div id="js-mail-auth-row" class="grid grid-cols-1 lg:grid-cols-2! gap-4 items-start<?php echo empty($mailConfig['auth']) ? ' hidden' : ''; ?>">
+            <div id="js-mail-auth-row" class="grid grid-cols-1 lg:!grid-cols-2 gap-4 items-start<?php echo empty($mailConfig['auth']) ? ' hidden' : ''; ?>">
                 <div class="editor-field">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Логин</label>
                     <input type="text" name="mail_username" value="<?php echo e($mailConfig['username'] ?? ''); ?>" autocomplete="off"
@@ -112,7 +112,7 @@ $mailLastError   = trim((string)($mailConfig['last_error'] ?? ''));
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2! gap-4 items-start">
+            <div class="grid grid-cols-1 lg:!grid-cols-2 gap-4 items-start">
                 <div class="editor-field">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">E-mail отправителя</label>
                     <input type="email" name="mail_from_email" value="<?php echo e($mailConfig['from_email'] ?? ''); ?>"
@@ -128,7 +128,7 @@ $mailLastError   = trim((string)($mailConfig['last_error'] ?? ''));
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2! gap-4 items-start">
+            <div class="grid grid-cols-1 lg:!grid-cols-2 gap-4 items-start">
                 <div class="editor-field">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">E-mail получателя</label>
                     <input type="email" name="mail_to_email" value="<?php echo e($mailConfig['to_email'] ?? ''); ?>"

@@ -73,7 +73,7 @@
             <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Хлебные крошки</h4>
             
             <!-- Ряд 1: Чекбоксы (3 в ряд) -->
-            <div class="grid grid-cols-1 lg:grid-cols-3! gap-4 mb-4 items-center">
+            <div class="grid grid-cols-1 lg:!grid-cols-3 gap-4 mb-4 items-center">
                 <div>
                     <label class="flex items-center gap-2 cursor-pointer">
                         <input type="hidden" name="breadcrumbs_enabled" value="0">

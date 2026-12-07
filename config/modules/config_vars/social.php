@@ -9,7 +9,7 @@
     </div>
     <div class="section-content p-6 bg-slate-50 hidden">
         <div class="space-y-5">
-            <div id="social-extra-container" class="space-y-2 grid grid-cols-1 xl:grid-cols-2!">
+            <div id="social-extra-container" class="space-y-2 grid grid-cols-1 xl:!grid-cols-2">
                 <?php 
                 $allNetworks = getSocialNetworks();
                 $savedSocials = getSavedSocials();

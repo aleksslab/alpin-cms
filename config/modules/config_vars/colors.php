@@ -27,7 +27,7 @@ $paletteLight = getThemePalette($settingsData, 'light');
             <!-- Группа 1: Брендовые цвета -->
             <div>
                 <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Брендовые цвета</h4>
-                <div class="grid grid-cols-1 lg:grid-cols-3! gap-3">
+                <div class="grid grid-cols-1 lg:!grid-cols-3 gap-3">
                     <div class="editor-field color-picker-sync">
                         <label class="block text-[9px] font-medium text-slate-500 mb-1">Основной цвет</label>
                         <div class="flex gap-2 items-center">
@@ -55,7 +55,7 @@ $paletteLight = getThemePalette($settingsData, 'light');
                 <!-- Фоны -->
                 <div class="mb-4">
                     <h5 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Фоны</h5>
-                    <div class="grid grid-cols-1 lg:grid-cols-3! gap-3">
+                    <div class="grid grid-cols-1 lg:!grid-cols-3 gap-3">
                         <?php 
                         $bgFields = ['bg_main' => 'Фон страницы', 'bg_card' => 'Фон карточек', 'bg_section' => 'Фон секций'];
                         foreach ($bgFields as $key => $label): 
@@ -75,7 +75,7 @@ $paletteLight = getThemePalette($settingsData, 'light');
                 <!-- Текст и границы -->
                 <div>
                     <h5 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Текст и границы</h5>
-                    <div class="grid grid-cols-1 lg:grid-cols-3! gap-3">
+                    <div class="grid grid-cols-1 lg:!grid-cols-3 gap-3">
                         <?php 
                         $textFields = ['text_main' => 'Основной текст', 'text_muted' => 'Второстепенный текст', 'border_color' => 'Цвет границ'];
                         foreach ($textFields as $key => $label): 

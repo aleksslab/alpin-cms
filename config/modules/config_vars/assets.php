@@ -34,7 +34,7 @@
             <?php 
             $stats = $minifyStats;
             ?>
-            <div id="minify-stats-block" class="grid grid-cols-1 sm:grid-cols-2! gap-3 p-3 bg-white rounded-xl border border-slate-200">
+            <div id="minify-stats-block" class="grid grid-cols-1 sm:!grid-cols-2 gap-3 p-3 bg-white rounded-xl border border-slate-200">
                 <div class="text-center">
                     <div class="text-xs font-medium text-slate-500">CSS</div>
                     <div class="text-sm font-bold text-slate-800">

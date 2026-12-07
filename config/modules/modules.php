@@ -100,7 +100,7 @@ uasort($modules, function ($a, $b) {
             <p class="text-xs mt-1">Загрузите архив модуля выше.</p>
         </div>
     <?php else: ?>
-        <div class="grid grid-cols-1 lg:grid-cols-2! xl:grid-cols-3! gap-4 auto-rows-fr">
+        <div class="grid grid-cols-1 lg:!grid-cols-2 xl:!grid-cols-3 gap-4 auto-rows-fr">
         <?php foreach ($modules as $id => $mod):
             $isInstalled = isModuleInstalled($id);
             $hasArchive = file_exists(getModuleArchivePath($id));

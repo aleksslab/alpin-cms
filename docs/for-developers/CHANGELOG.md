@@ -39,6 +39,11 @@
 - **Preview закрыт от индексации в HTML**: кроме заголовка `X-Robots-Tag`
   preview-страница получает `<meta name="robots" content="noindex, nofollow">`,
   а canonical и JSON-LD для неё не выводятся.
+- **`!important` в админке приведён к синтаксису v3**: 18 классов вида
+  `lg:grid-cols-3!` (синтаксис Tailwind v4) переписаны как `lg:!grid-cols-3`.
+  На v3 суффиксная запись не даёт CSS вовсе — сетки настроек оставались в одну
+  колонку. Затронуты `config_vars/{assets,colors,mail,social,visual}.php`,
+  `modules.php` и плагины `dark-theme` (1.0.5), `logs` (1.0.6), `updates` (0.9.4).
 
 ## [Release version 2.4.1] — 2026-12-04
 
