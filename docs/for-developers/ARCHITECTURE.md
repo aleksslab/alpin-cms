@@ -435,6 +435,26 @@ if (file_exists($templateFile)) {
   существующего каталога `templates/headers|footers`. Иначе берётся `default`,
   а если нет и его — `includes/header.php` / `includes/footer.php`.
 
+**Анимация появления секций:**
+- `base.php` добавляет ряд `<section>` в зонах `main`, `sidebar-left`,
+  `sidebar-right` классы `js-reveal js-reveal--{режим}`, если в настройках
+  `scroll_animations` не `off`. Режимы: `fade` (по умолчанию), `slide`, `zoom`,
+  `flip`, `wipe`, `blur`. Старые значения `true`/`false` читаются как
+  `fade`/`off`.
+- `js/script.js` раскрывает секции классом `is-visible` через
+  `IntersectionObserver`, по одному разу на элемент. При
+  `prefers-reduced-motion: reduce` и без `IntersectionObserver` — сразу.
+- Эффекты — `css/style.css`: до попадания в кадр анимация стоит на паузе
+  (`animation-play-state: paused` + `fill-mode: backwards`), поэтому `from`-кадр
+  задаёт скрытое состояние. Конечный кадр не задаётся — анимация идёт к
+  собственным стилям секции, и utility-классы (`opacity-80`, `rotate-1`) не
+  затираются. «Шторка» держит скрытое состояние только в `opacity`, потому что
+  `clip-path` с нулевой видимой областью не попадает в `IntersectionObserver`,
+  а сам `clip-path` запускается отдельной анимацией после `is-visible`.
+- Без JS работает `<noscript>`-override в `index.php` (`animation: none`), в
+  `@media print` скрытое состояние снимается тоже.
+- Класс попадает в HTML-кеш: переключение настройки очищает кеш страниц.
+
 ### 10. Сохранение в кеш
 
 ```php

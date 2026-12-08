@@ -12,6 +12,22 @@ $showFooter = $page['show_footer'] ?? true;
 
 $pageRows = (isset($page['rows']) && is_array($page['rows'])) ? $page['rows'] : [];
 
+// Появление секций при прокрутке: по умолчанию «появление», класс получают
+// только зоны контента — строки шапки и подвала не анимируются.
+$revealMode = 'fade';
+if (isset($settings) && is_array($settings) && array_key_exists('scroll_animations', $settings)) {
+    $revealValue = $settings['scroll_animations'];
+    if ($revealValue === false || $revealValue === '0' || $revealValue === '' || $revealValue === null) {
+        $revealMode = 'off';
+    } elseif ($revealValue === 'off') {
+        $revealMode = 'off';
+    } elseif (is_string($revealValue) && in_array($revealValue, ['fade', 'slide', 'zoom', 'flip', 'wipe', 'blur'], true)) {
+        $revealMode = $revealValue;
+    }
+}
+$revealClass = $revealMode === 'off' ? '' : ' js-reveal js-reveal--' . $revealMode;
+$revealZones = ['main', 'sidebar-left', 'sidebar-right'];
+
 $hasCustomHeader = false;
 $hasCustomFooter = false;
 foreach ($pageRows as $row) {
@@ -106,6 +122,10 @@ if (!empty($pageRows)) {
         foreach ($zoneRows as $row) {
             $rowId = $row['id'] ?? '';
             $rowClass = $row['settings']['class'] ?? '';
+
+            if ($revealClass !== '' && in_array($zoneName, $revealZones, true)) {
+                $rowClass = trim($rowClass . $revealClass);
+            }
             
             echo '<section' . (!empty($rowClass) ? ' class="' . e($rowClass) . '"' : '') . (!empty($rowId) ? ' id="' . e($rowId) . '"' : '') . '>';
             

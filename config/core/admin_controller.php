@@ -526,6 +526,26 @@ function handleSaveSettings(): array {
         $page404Id = '';
     }
 
+    // Хлебные крошки: подпись корня и разделитель — только из allowlist.
+    // Подпись выводится через e(), поэтому HTML здесь не нужен.
+    $breadcrumbsLabel = trim((string)($_POST['breadcrumbs_home_label'] ?? ''));
+    if ($breadcrumbsLabel === '' || mb_strlen($breadcrumbsLabel) > 60) {
+        $breadcrumbsLabel = 'Главная';
+    }
+
+    $breadcrumbsSeparator = (string)($_POST['breadcrumbs_separator'] ?? '/');
+    if (!in_array($breadcrumbsSeparator, ['/', '>', '→', '•', '|'], true)) {
+        $breadcrumbsSeparator = '/';
+    }
+
+    // Анимация секций: режим из allowlist. Старые значения true/false читаются
+    // в base.php как fade/off, поэтому здесь допускаем только известные режимы.
+    $scrollAnimationModes = ['off', 'fade', 'slide', 'zoom', 'flip', 'wipe', 'blur'];
+    $scrollAnimationMode = (string)($_POST['scroll_animations'] ?? 'fade');
+    if (!in_array($scrollAnimationMode, $scrollAnimationModes, true)) {
+        $scrollAnimationMode = 'fade';
+    }
+
     $siteSettings = [
         // БЛОК 1: Контактная информация
         'name'    => $name,
@@ -537,6 +557,14 @@ function handleSaveSettings(): array {
         // БЛОК 2: Визуальные элементы
         'logo'    => trim($_POST['set_logo'] ?? ''),
         'favicon' => trim($_POST['set_favicon'] ?? ''),
+        'scroll_animations' => $scrollAnimationMode,
+
+        // БЛОК 2.1: Хлебные крошки (поля были в форме, но не сохранялись)
+        'breadcrumbs_enabled'        => post_flag('breadcrumbs_enabled'),
+        'breadcrumbs_show_on_home'   => post_flag('breadcrumbs_show_on_home'),
+        'breadcrumbs_show_home_root' => post_flag('breadcrumbs_show_home_root'),
+        'breadcrumbs_home_label'     => $breadcrumbsLabel,
+        'breadcrumbs_separator'      => $breadcrumbsSeparator,
         
         // БЛОК 3: Цветовая схема (ТОЛЬКО СВЕТЛАЯ)
         'theme' => [

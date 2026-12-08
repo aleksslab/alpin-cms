@@ -1,10 +1,31 @@
+<?php
+// Режим анимации секций. Старые значения true/false читаются как fade/off.
+$scrollAnimationModes = [
+    'off'   => 'Выключено',
+    'fade'  => 'Появление (плавный подъём)',
+    'slide' => 'Выезд сбоку',
+    'zoom'  => 'Приближение',
+    'flip'  => 'Перелистывание (3D)',
+    'wipe'  => 'Шторка',
+    'blur'  => 'Из размытия',
+];
+$scrollAnimationMode = $settingsData['scroll_animations'] ?? 'fade';
+if ($scrollAnimationMode === true || $scrollAnimationMode === '1') {
+    $scrollAnimationMode = 'fade';
+} elseif ($scrollAnimationMode === false || $scrollAnimationMode === '0' || $scrollAnimationMode === '') {
+    $scrollAnimationMode = 'off';
+}
+if (!array_key_exists($scrollAnimationMode, $scrollAnimationModes)) {
+    $scrollAnimationMode = 'fade';
+}
+?>
 <!-- СЕКЦИЯ: Визуальные элементы -->
 <div class="border border-slate-200 rounded-2xl overflow-hidden">
     <div class="section-header bg-slate-50 px-4 py-3 border-b border-slate-100 flex items-center justify-between cursor-pointer hover:bg-slate-100/50 transition-colors" onclick="window.toggleSection(this)">
         <div class="flex items-center gap-3">
             <span class="section-arrow icon-chevron-right text-xs text-slate-400"></span>
             <span class="text-sm font-bold text-slate-700">Визуальные элементы</span>
-            <span class="text-[10px] text-slate-400">(логотип, фавикон)</span>
+            <span class="text-[10px] text-slate-400">(логотип, крошки, анимации)</span>
         </div>
     </div>
     <div class="section-content p-6 bg-slate-50 hidden">
@@ -124,6 +145,24 @@
             </div>
             
             <p class="text-[10px] text-slate-400 mt-1">Если страница не найдена в главном меню, будет выведено: Корень → Заголовок страницы.</p>
+        </div>
+
+        <!-- Группа: Анимации -->
+        <div class="border-t border-slate-200/60 pt-4 mt-2">
+            <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Анимации</h4>
+
+            <div class="editor-row mb-2">
+                <div class="editor-field">
+                    <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Появление секций при прокрутке</label>
+                    <select name="scroll_animations" class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[var(--primary-color)]">
+                        <?php foreach ($scrollAnimationModes as $modeId => $modeLabel): ?>
+                            <option value="<?php echo e($modeId); ?>" <?php echo $scrollAnimationMode === $modeId ? 'selected' : ''; ?>><?php echo e($modeLabel); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+
+            <p class="text-[10px] text-slate-400 mt-1">Секции проявляются при прокрутке выбранным эффектом. «Шторка» и «Перелистывание» заметнее на полноширинных секциях. При системной настройке «уменьшить движение» анимация отключается.</p>
         </div>
     </div>
 </div>

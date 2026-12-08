@@ -244,6 +244,9 @@ $twitterImage = !empty(TWITTER_IMAGE) ? absoluteUrl(TWITTER_IMAGE) : $ogImage;
         <link rel="stylesheet" href="<?php echo $cssUrl; ?>">
     <?php endforeach; ?>
 
+    <?php // Без JS класс js-reveal не раскроется — секции должны остаться видимыми ?>
+    <noscript><style>.js-reveal, .js-reveal.is-visible { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; clip-path: none !important; }</style></noscript>
+
     <?php do_action('render_head_end'); ?>
 
 </head>

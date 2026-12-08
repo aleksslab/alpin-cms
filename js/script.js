@@ -104,7 +104,37 @@
         document.body.style.overflow = 'auto';
     };
 
-    // === 5. БЕЗОПАСНАЯ ИНИЦИАЛИЗАЦИЯ ПО READYSTATE ===
+    // === 6. ПОЯВЛЕНИЕ СЕКЦИЙ ПРИ ПРОКРУТКЕ ===
+    function initScrollReveal() {
+        const items = document.querySelectorAll('.js-reveal');
+        if (!items.length) return;
+
+        function show(el) {
+            el.classList.add('is-visible');
+        }
+
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Старые браузеры и режим «уменьшить движение» — показываем всё сразу.
+        if (reduced || typeof window.IntersectionObserver !== 'function') {
+            Array.prototype.forEach.call(items, show);
+            return;
+        }
+
+        const observer = new window.IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (!entry.isIntersecting) return;
+                show(entry.target);
+                observer.unobserve(entry.target);
+            });
+        }, { threshold: 0.05, rootMargin: '0px 0px -10% 0px' });
+
+        Array.prototype.forEach.call(items, function(el) {
+            observer.observe(el);
+        });
+    }
+
+    // === 7. БЕЗОПАСНАЯ ИНИЦИАЛИЗАЦИЯ ПО READYSTATE ===
     function initApp() {
         // Кнопка наверх (Скролл-контроль)
         window.addEventListener('scroll', () => {
@@ -130,6 +160,8 @@
                 }
             }
         });
+
+        initScrollReveal();
     }
 
     if (document.readyState === 'loading') {

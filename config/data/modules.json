@@ -226,5 +226,32 @@
         "auto_unpack": false,
         "version": "1.0.0",
         "author": "AlekSSLab"
+    },
+    "gallery": {
+        "name": "Галерея",
+        "icon": "icon-images",
+        "description": "Сетка или masonry с лайтбоксом, стрелками и подписями",
+        "has_settings": true,
+        "auto_unpack": false,
+        "version": "1.0.0",
+        "author": "AlekSSLab"
+    },
+    "team": {
+        "name": "Команда",
+        "icon": "icon-users",
+        "description": "Сотрудники с фото, должностью, био и соцссылками",
+        "has_settings": true,
+        "auto_unpack": false,
+        "version": "1.0.0",
+        "author": "AlekSSLab"
+    },
+    "video": {
+        "name": "Видео",
+        "icon": "icon-play-circle",
+        "description": "YouTube, Rutube и VK Видео с постером и согласием на cookie",
+        "has_settings": true,
+        "auto_unpack": false,
+        "version": "1.0.0",
+        "author": "AlekSSLab"
     }
 }

@@ -220,6 +220,33 @@
             "sha256": "1f4e7429fb0eb89b361bd157f7362c3b5d123caf8e7f3b135b4cc8e97454e0fc",
             "icon": "icon-timeline"
         },
+        "gallery": {
+            "type": "module",
+            "name": "Галерея",
+            "description": "Сетка или masonry с лайтбоксом, стрелками и подписями",
+            "version": "1.0.0",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_gallery.zip",
+            "sha256": "facccf83272e2c161057309c33a48f19c32ae23f549f519b93290c15d7f57c8b",
+            "icon": "icon-images"
+        },
+        "team": {
+            "type": "module",
+            "name": "Команда",
+            "description": "Сотрудники с фото, должностью, био и соцссылками",
+            "version": "1.0.0",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_team.zip",
+            "sha256": "ebd6575f76d60bc93e1c8c75eda7e0e5256649fad56c0ee670f2d4bebd174d9f",
+            "icon": "icon-users"
+        },
+        "video": {
+            "type": "module",
+            "name": "Видео",
+            "description": "YouTube, Rutube и VK Видео с постером и согласием на cookie",
+            "version": "1.0.0",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_video.zip",
+            "sha256": "057d09789064dc9908a7cb5fadebe32645353e7d3629f7b119578216b2273218",
+            "icon": "icon-play-circle"
+        },
         "backups": {
             "type": "plugin",
             "name": "Резервное копирование",

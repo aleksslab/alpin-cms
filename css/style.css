@@ -34,3 +34,126 @@
     0%, 80%, 100% { box-shadow: 0 2.5em 0 -1.3em }
     40% { box-shadow: 0 2.5em 0 0 }
 }
+
+/* ==========================================================================
+   ПОЯВЛЕНИЕ СЕКЦИЙ ПРИ ПРОКРУТКЕ
+   ========================================================================== */
+
+/* Анимация стоит на паузе до попадания в кадр: с animation-fill-mode: backwards
+   секция показывает первый кадр и остаётся скрытой. После запуска анимация идёт
+   к собственным стилям секции, поэтому utility-классы (opacity-80, rotate-1)
+   не затираются. Раскрывает js/script.js классом is-visible; без JS секции
+   видны сразу — за это отвечает <noscript>. */
+.js-reveal {
+    animation-duration: 0.6s;
+    animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+    animation-fill-mode: backwards;
+    animation-play-state: paused;
+}
+
+.js-reveal.is-visible {
+    animation-play-state: running;
+}
+
+/* «Появление» — плавный подъём, режим по умолчанию. */
+.js-reveal--fade {
+    animation-name: js-reveal-fade;
+}
+
+@keyframes js-reveal-fade {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+}
+
+/* «Выезд сбоку» — секция приходит слева. */
+.js-reveal--slide {
+    animation-name: js-reveal-slide;
+}
+
+@keyframes js-reveal-slide {
+    from {
+        opacity: 0;
+        transform: translateX(-48px);
+    }
+}
+
+/* «Приближение» — мягкое увеличение из 94%. */
+.js-reveal--zoom {
+    animation-name: js-reveal-zoom;
+}
+
+@keyframes js-reveal-zoom {
+    from {
+        opacity: 0;
+        transform: scale(0.94);
+    }
+}
+
+/* «Перелистывание» — 3D-поворот вокруг верхней кромки. */
+.js-reveal--flip {
+    animation-name: js-reveal-flip;
+    transform-origin: 50% 0;
+}
+
+@keyframes js-reveal-flip {
+    from {
+        opacity: 0;
+        transform: perspective(1200px) rotateX(-12deg) translateY(24px);
+    }
+}
+
+/* «Шторка». Пока секция ждёт, она прозрачна: clip-path в скрытом состоянии
+   обнуляет видимую область, и IntersectionObserver её не видит. Шторка
+   запускается отдельной анимацией уже после попадания в кадр. */
+.js-reveal--wipe {
+    animation-name: js-reveal-wipe-hidden;
+}
+
+@keyframes js-reveal-wipe-hidden {
+    from {
+        opacity: 0;
+    }
+}
+
+.js-reveal--wipe.is-visible {
+    animation-name: js-reveal-wipe;
+    animation-duration: 0.8s;
+}
+
+@keyframes js-reveal-wipe {
+    from {
+        clip-path: inset(0 0 100% 0);
+    }
+    to {
+        clip-path: inset(0 0 0 0);
+    }
+}
+
+/* «Из размытия» — контент обретает резкость. */
+.js-reveal--blur {
+    animation-name: js-reveal-blur;
+}
+
+@keyframes js-reveal-blur {
+    from {
+        opacity: 0;
+        filter: blur(10px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .js-reveal,
+    .js-reveal.is-visible {
+        animation: none;
+    }
+}
+
+/* Печать: секции ниже первого экрана не должны остаться прозрачными. */
+@media print {
+    .js-reveal,
+    .js-reveal.is-visible {
+        animation: none;
+    }
+}
