@@ -830,9 +830,11 @@ if (typeof PageConstructor === 'undefined') {
                 return;
             }
 
-            // Принудительная синхронизация Ace Editor с textarea
+            // Принудительная синхронизация Ace Editor с textarea.
+            // Редактор берём, только если его форма ещё в документе: ссылка
+            // переживает закрытие модалки и иначе попадёт в другой модуль.
             const editor = window.aceEditors?.['text-editor'];
-            if (editor) {
+            if (editor && document.body.contains(editor.container)) {
                 const textarea = document.getElementById('text-editor');
                 if (textarea) {
                     textarea.value = editor.getValue();
@@ -884,9 +886,10 @@ if (typeof PageConstructor === 'undefined') {
                 }
             }
 
-            // Добавляем content из Ace Editor вручную
+            // Добавляем content из Ace Editor вручную — с той же проверкой
+            // на живой редактор, чтобы не подмешать чужой HTML.
             const editorContent = window.aceEditors?.['text-editor'];
-            if (editorContent) {
+            if (editorContent && document.body.contains(editorContent.container)) {
                 const content = editorContent.getValue();
                 if (content) {
                     data.content = content;

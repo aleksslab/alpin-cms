@@ -41,7 +41,7 @@
         "description": "Блок с произвольным HTML\/текстом",
         "has_settings": true,
         "auto_unpack": false,
-        "version": "1.0.1",
+        "version": "1.0.2",
         "author": "AlekSSLab"
     },
     "calculator": {
@@ -66,10 +66,10 @@
     "faq": {
         "name": "FAQ (Вопрос-Ответ)",
         "icon": "icon-help-circle",
-        "description": "Аккордеон с вопросами и ответами",
+        "description": "Аккордеон или сетка карточек с вопросами и ответами",
         "has_settings": true,
         "auto_unpack": false,
-        "version": "1.0.0",
+        "version": "1.0.1",
         "author": "AlekSSLab"
     },
     "lead-form": {
@@ -103,10 +103,10 @@
     "brands-marquee": {
         "name": "Бегущая лента",
         "icon": "icon-images",
-        "description": "Бесконечная лента с логотипами партнеров и клиентов",
+        "description": "Лента или статичная сетка логотипов с серым и цветным режимами",
         "has_settings": true,
         "auto_unpack": false,
-        "version": "1.0.0",
+        "version": "1.0.1",
         "author": "AlekSSLab"
     },
     "timeline": {
@@ -249,6 +249,24 @@
         "name": "Видео",
         "icon": "icon-play-circle",
         "description": "YouTube, Rutube и VK Видео с постером и согласием на cookie",
+        "has_settings": true,
+        "auto_unpack": false,
+        "version": "1.0.0",
+        "author": "AlekSSLab"
+    },
+    "cta": {
+        "name": "CTA-полоса",
+        "icon": "icon-megaphone",
+        "description": "Заголовок, текст и кнопка на цветном фоне или поверх фото",
+        "has_settings": true,
+        "auto_unpack": false,
+        "version": "1.0.0",
+        "author": "AlekSSLab"
+    },
+    "tabs": {
+        "name": "Вкладки",
+        "icon": "icon-layout-panel-top",
+        "description": "Горизонтальные и вертикальные вкладки с доступным переключением",
         "has_settings": true,
         "auto_unpack": false,
         "version": "1.0.0",

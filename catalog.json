@@ -16,10 +16,10 @@
         "brands-marquee": {
             "type": "module",
             "name": "Бегущая лента",
-            "description": "Бесконечная лента с логотипами партнеров и клиентов",
-            "version": "1.0.0",
+            "description": "Лента или статичная сетка логотипов с серым и цветным режимами",
+            "version": "1.0.1",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_brands-marquee.zip",
-            "sha256": "3eff55f08f7317da28d72b0d66a3d00f4f860c3c4f223d033b514f0ab7099c99",
+            "sha256": "c2a328c1db4eea225c312aba861449a1da5185cf320444811aa1a5dd916d61ac",
             "icon": "icon-images"
         },
         "calculator": {
@@ -70,10 +70,10 @@
         "faq": {
             "type": "module",
             "name": "FAQ (Вопрос-Ответ)",
-            "description": "Аккордеон с вопросами и ответами",
-            "version": "1.0.0",
+            "description": "Аккордеон или сетка карточек с вопросами и ответами",
+            "version": "1.0.1",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_faq.zip",
-            "sha256": "815af21a282cebfafed6dd933b630103a1a765ac1b9e5ca28d6e4c9deb4945a0",
+            "sha256": "342dee1d0bca2a34c465542c275770e0e9d0d218913cbb6b9711845bfdf8b7ce",
             "icon": "icon-help-circle"
         },
         "hero-landing": {
@@ -206,9 +206,9 @@
             "type": "module",
             "name": "Произвольный HTML\/текст",
             "description": "Блок с произвольным HTML\/текстом",
-            "version": "1.0.1",
+            "version": "1.0.2",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_text.zip",
-            "sha256": "df3fef918e9fe7a6cc3aacc93081697bc5dc0bdb7cf079927e5edcfd91be76b2",
+            "sha256": "0ba94d01587a8ea952b2b9ab209a297c10cc32ced2b01dcc4a461bd4abc60317",
             "icon": "icon-file-text"
         },
         "timeline": {
@@ -246,6 +246,24 @@
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_video.zip",
             "sha256": "057d09789064dc9908a7cb5fadebe32645353e7d3629f7b119578216b2273218",
             "icon": "icon-play-circle"
+        },
+        "cta": {
+            "type": "module",
+            "name": "CTA-полоса",
+            "description": "Заголовок, текст и кнопка на цветном фоне или поверх фото",
+            "version": "1.0.0",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_cta.zip",
+            "sha256": "2b2f0acde514d9197b3276757ca52843b0a55fd68e42f13b3011ee0e5d9a7f26",
+            "icon": "icon-megaphone"
+        },
+        "tabs": {
+            "type": "module",
+            "name": "Вкладки",
+            "description": "Горизонтальные и вертикальные вкладки с доступным переключением",
+            "version": "1.0.0",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/mod_tabs.zip",
+            "sha256": "2f05d541402ad9250f2f25ba1fb3d0f893e0564578208543e989f3bccffb5215",
+            "icon": "icon-layout-panel-top"
         },
         "backups": {
             "type": "plugin",
