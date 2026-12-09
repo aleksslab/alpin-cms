@@ -508,6 +508,10 @@ $result = getPagesListPaginated(1, 25);
 | `trash_entity_result` | filter | Результат перемещения страницы/меню в корзину | `$result`, `$type`, `$id` |
 | `trash_button` | action | Кнопка «Корзина» в шапке списка | `$type`, `$returnUrl` |
 | `trash_modal` | action | Модалка корзины | `$type`, `$returnUrl` |
+| `lead_stored` | action | После сохранения заявки в `data/leads/` | `$lead` |
+| `lead_updated` | action | После смены статуса или заметки заявки | `$lead` |
+| `lead_deleted` | action | После удаления заявки | `$id` |
+| `mail_sent` | action | После попытки отправки письма (успех и ошибка) | `$to`, `$subject`, `$sent`, `$error` |
 
 #### `isPageSchedulingEnabled(): bool`
 
@@ -526,6 +530,97 @@ if (isPageSchedulingEnabled()) {
 - `config/js/pages.js` — нет полей дат, подсветка статусов продолжает работать.
 
 `loadPage()` проверяет `unpublish_at` независимо от фильтра: это страховка фронта, а не часть планировщика.
+
+---
+
+## 📨 Заявки
+
+Хранилище общее для форм сайта (`contacts`, `lead-form`, `quiz`) и плагина
+`callback`. Файлы лежат в `data/leads/{id}.json`, каталог закрыт
+`data/.htaccess`. Заявка пишется **до** отправки письма: сбой SMTP её не теряет.
+
+ID имеет вид `ГГГГММДД-ЧЧММСС-xxxxxxxx` и проверяется по регулярке, поэтому
+подставить путь через ID нельзя.
+
+### `lead_store(array $lead): ?string`
+
+Сохраняет заявку и возвращает её ID (или `null`, если каталог недоступен).
+
+```php
+$leadId = lead_store([
+    'source'     => 'lead-form',     // contacts | lead-form | quiz | callback | other
+    'form_title' => 'Заявка с лендинга',
+    'name'       => $name,
+    'email'      => $email,
+    'phone'      => $phone,
+    'message'    => $message,
+    'extra'      => ['Вопрос 1' => 'Да'],  // плоские пары «подпись → значение»
+    'page'       => lead_request_page(),   // путь страницы из referer
+    'ip'         => $_SERVER['REMOTE_ADDR'] ?? '',
+    'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+]);
+```
+
+Что делает нормализация:
+
+- `source` и `status` — только из `lead_sources()` / `lead_statuses()`, иначе `other` / `new`;
+- текстовые поля обрезаются (`name` 120, `email` 120, `phone` 40, `message` 5000),
+  теги вырезаются;
+- `extra` — скаляры и массивы скаляров, не больше 300 символов на значение;
+- `created_at` можно передать явно — это нужно при импорте старых журналов.
+
+### `lead_get(string $id): ?array` · `lead_all(): array`
+
+Чтение одной заявки и всего списка (новые сверху).
+
+### `lead_update(string $id, array $patch): bool`
+
+Меняет `status` (только из `lead_statuses()`) и/или `note` (до 1000 символов).
+Неизвестный статус — `false`, файл не переписывается.
+
+### `lead_set_mail(string $id, bool $sent, string $error = ''): bool`
+
+Дописывает результат отправки письма в блок `mail`: `sent`, `error`, `at`.
+
+### `lead_delete(string $id): bool`
+
+Удаляет файл заявки. Срабатывает `lead_deleted`.
+
+### `lead_count_recent(string $ip, int $seconds): int`
+
+Сколько заявок с IP пришло за окно. Используется обработчиками форм для лимита
+отправок (у `includes/mailer.php` — 3 за 10 минут, у `callback` — 3 в час).
+
+### `lead_sources(): array` · `lead_statuses(): array`
+
+Справочники «ключ → подпись»: `contacts`, `lead-form`, `quiz`, `callback`,
+`other`; `new`, `in_progress`, `closed`.
+
+### `lead_request_page(): string`
+
+Путь страницы из `HTTP_REFERER` без query-строки — только безопасные символы.
+
+---
+
+## 📧 Журнал исходящей почты
+
+Каждая попытка `send_site_mail()` оставляет запись в `config/data/mail_log.json`.
+Журнал нужен потому, что письма уходят и с фронта (`includes/mailer.php`,
+плагин `callback`), где `logAction()` и `admin_controller.php` недоступны.
+
+### `mail_log_append(string $toEmail, string $subject, bool $sent, string $error = ''): void`
+
+Дописывает запись `{time, to, subject, sent, error}`. Хранятся последние 200 —
+старые вытесняются.
+
+### `mail_log_entries(int $limit = 100): array`
+
+Читает журнал, новые сверху. `$limit = 0` — все записи.
+
+### `mail_log_clear(): bool`
+
+Очищает журнал. Вызывается из вкладки «Логи системы» (плагин `logs`),
+действие пишется в журнал как `mail_log_clear`.
 
 ---
 

@@ -56,6 +56,7 @@
 | 7 | [DATA_STRUCTURE.md](for-developers/DATA_STRUCTURE.md) | Все **JSON-структуры** |
 | 8 | [SECURITY.md](for-developers/SECURITY.md) | Меры **безопасности**, **чек-лист при добавлении кода** |
 | 9 | [CHANGELOG.md](for-developers/CHANGELOG.md) | История **версий** |
+| 10 | [RELEASING.md](for-developers/RELEASING.md) | Порядок **релиза**: версия, тег, релиз-ноты |
 
 ### С чего начать
 
@@ -97,6 +98,7 @@ docs/
     ├── CONSTRUCTOR.md
     ├── DATA_STRUCTURE.md
     ├── SECURITY.md
+    ├── RELEASING.md
     └── CHANGELOG.md
 ```
 

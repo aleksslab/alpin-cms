@@ -11,6 +11,45 @@ if (!defined('APP_ROOT')) {
 }
 
 /**
+ * Проверяет, удовлетворяет ли ядро требованию `min_core` расширения.
+ *
+ * Поле `min_core` объявляют плагины и модули, которые используют функции
+ * конкретной версии ядра. Пустое значение означает «совместимо со всеми».
+ *
+ * @param string $minCore     Минимальная версия ядра из манифеста
+ * @param string $coreVersion Версия ядра для проверки (по умолчанию CMS_VERSION)
+ * @return bool true, если установленное ядро не ниже требуемого
+ */
+function isMinCoreSatisfied(string $minCore, string $coreVersion = ''): bool {
+    $minCore = trim($minCore);
+
+    if ($minCore === '') {
+        return true;
+    }
+
+    if ($coreVersion === '') {
+        $coreVersion = defined('CMS_VERSION') ? (string)CMS_VERSION : '0.0.0';
+    }
+
+    return version_compare($coreVersion, $minCore, '>=');
+}
+
+/**
+ * Готовый текст ошибки о несовместимой версии ядра.
+ *
+ * @param string $name    Название плагина или модуля
+ * @param string $minCore Требуемая версия ядра
+ * @param string $kind    «Плагин» или «Модуль»
+ * @return string
+ */
+function minCoreRequirementError(string $name, string $minCore, string $kind = 'Плагин'): string {
+    $coreVersion = defined('CMS_VERSION') ? (string)CMS_VERSION : 'неизвестна';
+
+    return $kind . ' "' . e($name) . '" требует ядро ' . e($minCore) . ' или новее. '
+        . 'Установлено ' . e($coreVersion) . ' — сначала обновите ядро CMS.';
+}
+
+/**
  * Проверяет, активен ли конкретный плагин.
  *
  * @param string $id ID плагина (имя папки)
@@ -151,6 +190,13 @@ function loadActivePlugins(): void {
         
         // Валидация ID
         if (!isValidId($id)) continue;
+
+        // Плагин требует ядро новее установленного: не подключаем, иначе
+        // вызов несуществующих функций положит и фронт, и админку.
+        $minCore = is_string($data['min_core'] ?? null) ? $data['min_core'] : '';
+        if (!isMinCoreSatisfied($minCore)) {
+            continue;
+        }
         
         // Если в манифесте указана вкладка — добавляем её автоматически
         if (!empty($data['admin_tab']) && is_array($data['admin_tab'])) {
@@ -367,7 +413,26 @@ function installPluginFromZip(string $zipPath, string $id): array {
         $zip->close();
         return ['success' => false, 'message' => 'ZIP Slip: архив содержит опасные пути (' . e($zipSlip) . ').'];
     }
-    
+
+    // Манифест и совместимость с ядром проверяются до распаковки: старый
+    // архив с min_core новее установленного ядра не должен трогать диск.
+    $manifestJson = $zip->getFromName('plugin.json');
+    $manifest = json_decode((string)$manifestJson, true);
+
+    if (!is_array($manifest)) {
+        $zip->close();
+        return ['success' => false, 'message' => 'В архиве отсутствует или повреждён plugin.json.'];
+    }
+
+    $minCore = is_string($manifest['min_core'] ?? null) ? $manifest['min_core'] : '';
+    if (!isMinCoreSatisfied($minCore)) {
+        $zip->close();
+        return [
+            'success' => false,
+            'message' => minCoreRequirementError((string)($manifest['name'] ?? $id), $minCore, 'Плагин'),
+        ];
+    }
+
     $targetDir = PLUGINS_DIR . DIRECTORY_SEPARATOR . $id;
     if (!is_dir($targetDir)) {
         mkdir($targetDir, 0755, true);
@@ -521,11 +586,54 @@ function refresh_updates_cache(string $catalogUrl, ?string &$error = null) {
     if (!empty($catalog['extensions'])) {
         foreach ($catalog['extensions'] as $extId => $extInfo) {
             $type = $extInfo['type'] ?? 'plugin';
-            $latestVersion = $extInfo['version'] ?? '0.0.0';
-            $url = $extInfo['download_url'] ?? '#';
             $name = $extInfo['name'] ?? $extId;
-            // Хеш может отсутствовать: старые каталоги его не отдают.
-            $sha256 = is_string($extInfo['sha256'] ?? null) ? $extInfo['sha256'] : '';
+            $description = is_string($extInfo['description'] ?? null) ? $extInfo['description'] : '';
+
+            // Каталог отдаёт несколько версий одного расширения: верхний уровень
+            // — сборка для старых ядер, `versions` — остальные. Старое ядро
+            // массив игнорирует и ставит совместимую сборку, новое выбирает
+            // максимальную версию, которую поддерживает.
+            $candidates = [[
+                'version'      => is_string($extInfo['version'] ?? null) ? $extInfo['version'] : '0.0.0',
+                'min_core'     => is_string($extInfo['min_core'] ?? null) ? $extInfo['min_core'] : '',
+                'download_url' => is_string($extInfo['download_url'] ?? null) ? $extInfo['download_url'] : '#',
+                'sha256'       => is_string($extInfo['sha256'] ?? null) ? $extInfo['sha256'] : '',
+            ]];
+
+            if (!empty($extInfo['versions']) && is_array($extInfo['versions'])) {
+                foreach ($extInfo['versions'] as $versionInfo) {
+                    if (!is_array($versionInfo) || empty($versionInfo['version'])) {
+                        continue;
+                    }
+
+                    $candidates[] = [
+                        'version'      => (string)$versionInfo['version'],
+                        'min_core'     => is_string($versionInfo['min_core'] ?? null) ? $versionInfo['min_core'] : '',
+                        'download_url' => is_string($versionInfo['download_url'] ?? null) ? $versionInfo['download_url'] : '#',
+                        'sha256'       => is_string($versionInfo['sha256'] ?? null) ? $versionInfo['sha256'] : '',
+                    ];
+                }
+            }
+
+            $best = null;
+            foreach ($candidates as $candidate) {
+                if (!isMinCoreSatisfied($candidate['min_core'])) {
+                    continue;
+                }
+
+                if ($best === null || version_compare($candidate['version'], $best['version'], '>')) {
+                    $best = $candidate;
+                }
+            }
+
+            // Совместимой версии нет — расширение не предлагаем.
+            if ($best === null) {
+                continue;
+            }
+
+            $latestVersion = $best['version'];
+            $url = $best['download_url'];
+            $sha256 = $best['sha256'];
             
             $installedVersion = null;
             if ($type === 'module') {
@@ -546,7 +654,7 @@ function refresh_updates_cache(string $catalogUrl, ?string &$error = null) {
             if ($installedVersion === null) {
                 $new[$extId] = [
                     'name' => $name,
-                    'description' => $extInfo['description'] ?? '',
+                    'description' => $description,
                     'version' => $latestVersion,
                     'type' => $type,
                     'url' => $url,

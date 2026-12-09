@@ -14,6 +14,8 @@ $response = ['status' => '', 'head' => '', 'message' => ''];
 
 require_once __DIR__ . '/../config/core/security.php';
 require_once __DIR__ . '/../config/core/mail.php';
+require_once __DIR__ . '/../config/core/hooks.php';
+require_once __DIR__ . '/../config/core/leads.php';
 
 cms_session_start();
 
@@ -72,6 +74,34 @@ function mailer_rate_limited(string $ip): bool {
     safeFileWrite($path, json_encode($data, JSON_UNESCAPED_UNICODE));
 
     return false;
+}
+
+/**
+ * Дополнительные поля заявки для инбокса: ответы квиза и тип питомца.
+ *
+ * @param string $module  Модуль формы
+ * @param string $answers JSON с ответами квиза
+ * @param string $petType Тип питомца (модуль contacts)
+ * @return array Плоский набор пар «вопрос => ответ»
+ */
+function mailer_lead_extra(string $module, string $answers, string $petType): array {
+    $extra = [];
+
+    if ($module === 'contacts' && $petType !== '') {
+        $extra['Тип питомца'] = $petType;
+    }
+
+    if ($module === 'quiz' && $answers !== '') {
+        $decoded = json_decode($answers, true);
+        if (is_array($decoded)) {
+            foreach ($decoded as $question => $answer) {
+                $label = str_replace('q', 'Вопрос ', (string)$question);
+                $extra[$label] = is_array($answer) ? implode(', ', $answer) : (string)$answer;
+            }
+        }
+    }
+
+    return $extra;
 }
 
 if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
@@ -227,7 +257,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    // Заявка сохраняется до отправки письма: при сбое SMTP обращение остаётся
+    // в инбоксе, а результат отправки дописывается в ту же запись.
+    $leadId = lead_store([
+        'source'     => $module,
+        'form_title' => $module === 'quiz' && $quizTitle !== '' ? $quizTitle : $moduleTitle,
+        'name'       => $name,
+        'email'      => $email,
+        'phone'      => $phone,
+        'message'    => $message,
+        'extra'      => mailer_lead_extra($module, $answers, $petType),
+        'page'       => lead_request_page(),
+        'ip'         => (string)($_SERVER['REMOTE_ADDR'] ?? ''),
+        'user_agent' => (string)($_SERVER['HTTP_USER_AGENT'] ?? ''),
+    ]);
+
     $result = send_site_mail($subject, $body, $email, $name);
+
+    if ($leadId !== null) {
+        lead_set_mail($leadId, !empty($result['success']), (string)($result['error'] ?? ''));
+    }
 
     if ($result['success']) {
         $response['status'] = 'success';

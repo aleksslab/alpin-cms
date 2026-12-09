@@ -215,6 +215,109 @@ function mail_resolve_from(array $config): array {
 }
 
 /**
+ * Путь к журналу исходящей почты.
+ *
+ * Журнал ведётся на фронте (включая `includes/mailer.php`), где `logAction()`
+ * недоступна, поэтому записи хранятся отдельным файлом, а показывает их
+ * вкладка плагина `logs`.
+ *
+ * @return string
+ */
+function mail_log_path(): string {
+    return APP_ROOT . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . 'mail_log.json';
+}
+
+/**
+ * Количество хранимых записей журнала почты.
+ *
+ * @return int
+ */
+function mail_log_limit(): int {
+    return 200;
+}
+
+/**
+ * Дописывает запись об отправке письма.
+ *
+ * @param string $toEmail Получатель
+ * @param string $subject Тема
+ * @param bool   $sent    Отправлено
+ * @param string $error   Причина ошибки
+ * @return void
+ */
+function mail_log_append(string $toEmail, string $subject, bool $sent, string $error = ''): void {
+    $path = mail_log_path();
+    $dir = dirname($path);
+
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) {
+        return;
+    }
+
+    $entries = [];
+    if (is_file($path)) {
+        $decoded = json_decode((string)@file_get_contents($path), true);
+        if (is_array($decoded)) {
+            $entries = $decoded;
+        }
+    }
+
+    $entries[] = [
+        'time'    => time(),
+        'to'      => $toEmail,
+        'subject' => $subject,
+        'sent'    => $sent,
+        'error'   => $error,
+    ];
+
+    // Кольцевой буфер: держим только последние записи.
+    if (count($entries) > mail_log_limit()) {
+        $entries = array_slice($entries, -mail_log_limit());
+    }
+
+    safeFileWrite($path, json_encode($entries, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+
+/**
+ * Читает журнал почты, новые сверху.
+ *
+ * @param int $limit Максимум записей (0 — все)
+ * @return array
+ */
+function mail_log_entries(int $limit = 100): array {
+    $path = mail_log_path();
+    if (!is_file($path)) {
+        return [];
+    }
+
+    $entries = json_decode((string)@file_get_contents($path), true);
+    if (!is_array($entries)) {
+        return [];
+    }
+
+    $entries = array_reverse($entries);
+
+    if ($limit > 0) {
+        $entries = array_slice($entries, 0, $limit);
+    }
+
+    return $entries;
+}
+
+/**
+ * Очищает журнал почты.
+ *
+ * @return bool
+ */
+function mail_log_clear(): bool {
+    $path = mail_log_path();
+    if (!is_file($path)) {
+        return true;
+    }
+
+    return safeFileWrite($path, '[]');
+}
+
+/**
  * Отправляет письмо через настроенный SMTP.
  *
  * @param string     $subject       Тема
@@ -227,8 +330,28 @@ function mail_resolve_from(array $config): array {
 function send_site_mail(string $subject, string $htmlBody, string $replyToEmail = '', string $replyToName = '', ?array $config = null): array {
     $config = $config ?? get_mail_config(true);
 
+    // Получатель для журнала известен уже здесь; e-mail сайта уточняется ниже.
+    $logTo = trim((string)($config['to_email'] ?? ''));
+
+    // Каждая попытка отправки — строка в журнале: без него «письмо не пришло»
+    // не диагностируется. Журнал виден во вкладке плагина logs.
+    $log = function(bool $sent, string $error) use (&$logTo, $subject): void {
+        mail_log_append($logTo, $subject, $sent, $error);
+
+        // Плагины могут реагировать на факт отправки (свои счётчики, уведомления).
+        if (function_exists('do_action')) {
+            do_action('mail_sent', $logTo, $subject, $sent, $error);
+        }
+    };
+
+    $fail = function(string $error) use ($log): array {
+        $log(false, $error);
+
+        return ['success' => false, 'error' => $error];
+    };
+
     if (!mail_agent_is_configured($config)) {
-        return ['success' => false, 'error' => 'Почтовый агент не настроен.'];
+        return $fail('Почтовый агент не настроен.');
     }
 
     $password = '';
@@ -237,7 +360,7 @@ function send_site_mail(string $subject, string $htmlBody, string $replyToEmail 
     if ($encrypted !== '') {
         $password = cms_decrypt_secret($encrypted, 'cms_mail_smtp');
         if ($password === '') {
-            return ['success' => false, 'error' => 'Не удалось расшифровать пароль SMTP.'];
+            return $fail('Не удалось расшифровать пароль SMTP.');
         }
     }
 
@@ -247,8 +370,10 @@ function send_site_mail(string $subject, string $htmlBody, string $replyToEmail 
         $toEmail = $fromEmail;
     }
 
+    $logTo = $toEmail;
+
     if (!filter_var($fromEmail, FILTER_VALIDATE_EMAIL) || !filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
-        return ['success' => false, 'error' => 'Проверьте адреса отправителя и получателя.'];
+        return $fail('Проверьте адреса отправителя и получателя.');
     }
 
     $mailerDir = APP_ROOT . DIRECTORY_SEPARATOR . 'includes' . DIRECTORY_SEPARATOR . 'PHPMailer' . DIRECTORY_SEPARATOR;
@@ -294,11 +419,13 @@ function send_site_mail(string $subject, string $htmlBody, string $replyToEmail 
 
         $mail->send();
 
+        $log(true, '');
+
         return ['success' => true, 'error' => ''];
     } catch (Exception $e) {
         $error = trim((string)$mail->ErrorInfo);
 
-        return ['success' => false, 'error' => $error !== '' ? $error : 'SMTP-сервер отклонил отправку.'];
+        return $fail($error !== '' ? $error : 'SMTP-сервер отклонил отправку.');
     }
 }
 

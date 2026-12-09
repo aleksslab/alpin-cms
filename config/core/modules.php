@@ -647,6 +647,16 @@ function validateModuleArchive(string $zipPath, string $moduleId): array {
         return ['success' => false, 'message' => 'ID модуля в manifest.json не совпадает с ожидаемым.', 'manifest' => []];
     }
 
+    // Совместимость с ядром: поле min_core объявляет сам модуль.
+    $minCore = is_string($manifest['min_core'] ?? null) ? $manifest['min_core'] : '';
+    if (!isMinCoreSatisfied($minCore)) {
+        return [
+            'success' => false,
+            'message' => minCoreRequirementError((string)($manifest['name'] ?? $moduleId), $minCore, 'Модуль'),
+            'manifest' => $manifest,
+        ];
+    }
+
     // Запрет даунгрейда
     $modules = getModulesData();
     $installedVersion = $modules[$moduleId]['version'] ?? '';

@@ -1,9 +1,18 @@
 {
     "core": {
-        "version": "2.5.0",
+        "version": "2.6.0",
         "download_url": "https:\/\/github.com\/AlekSSLab\/alpin-cms\/releases\/latest"
     },
     "extensions": {
+        "analytics": {
+            "type": "plugin",
+            "name": "Аналитика",
+            "description": "Яндекс.Метрика и Google Analytics 4: счётчики загружаются только после согласия в Cookie-согласии.",
+            "version": "1.0.0",
+            "min_core": "2.5.0",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_analytics.zip",
+            "sha256": "4acdecccfb5299a10aaf29fe6692a4148d9b999fca429c5839d8c1c5153aec06"
+        },
         "before-after": {
             "type": "module",
             "name": "До и После",
@@ -276,10 +285,23 @@
         "callback": {
             "type": "plugin",
             "name": "Обратный звонок",
-            "description": "Плавающая кнопка и мини-форма заказа звонка с журналом заявок",
+            "description": "Плавающая кнопка и мини-форма заказа звонка; заявки — в общем инбоксе",
             "version": "1.0.2",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_callback.zip",
-            "sha256": "3602dee093c862178ec75d079966582da8a101f694a041511490a10a80990193"
+            "sha256": "3602dee093c862178ec75d079966582da8a101f694a041511490a10a80990193",
+            "versions": [
+                {
+                    "version": "1.0.3",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_callback-1.0.3.zip",
+                    "sha256": "cae2d51dbb2eec2fa23eff229a02377a41e13235cfdbf9f34ce093fb918acc6b",
+                    "min_core": "2.6.0"
+                },
+                {
+                    "version": "1.0.2",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_callback.zip",
+                    "sha256": "3602dee093c862178ec75d079966582da8a101f694a041511490a10a80990193"
+                }
+            ]
         },
         "cookie-banner": {
             "type": "plugin",
@@ -321,13 +343,35 @@
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_history.zip",
             "sha256": "40a36e31b55a6bd571c6560aee5f518b8d3c002d355308ed097e7162e6cd1b17"
         },
+        "leads": {
+            "type": "plugin",
+            "name": "Заявки",
+            "description": "Инбокс обращений с сайта: статусы, заметки, фильтры и экспорт в CSV",
+            "version": "1.0.0",
+            "min_core": "2.6.0",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_leads.zip",
+            "sha256": "10c13bcd4e903b5ac867dae69b1e27d3d77ad1fde9b3723997039c7e15dd30b4"
+        },
         "logs": {
             "type": "plugin",
             "name": "Логи системы",
-            "description": "Просмотр и настройка журнала действий администратора",
+            "description": "Просмотр и настройка журнала действий администратора и журнала исходящей почты",
             "version": "1.0.6",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_logs.zip",
-            "sha256": "56b5d7337b9bf0c5af71998f9ddb77bd5f3a58e1bc9043777a7d79f5ff56feee"
+            "sha256": "56b5d7337b9bf0c5af71998f9ddb77bd5f3a58e1bc9043777a7d79f5ff56feee",
+            "versions": [
+                {
+                    "version": "1.0.7",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_logs-1.0.7.zip",
+                    "sha256": "46e3f4095921bcd9e9402c34ab5ec400d8a389c57bd81fc4a147b57e36791392",
+                    "min_core": "2.6.0"
+                },
+                {
+                    "version": "1.0.6",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_logs.zip",
+                    "sha256": "56b5d7337b9bf0c5af71998f9ddb77bd5f3a58e1bc9043777a7d79f5ff56feee"
+                }
+            ]
         },
         "maintenance": {
             "type": "plugin",
@@ -380,10 +424,11 @@
         "seo-tools": {
             "type": "plugin",
             "name": "SEO-инструменты",
-            "description": "Генерация sitemap.xml и robots.txt: автообновление при изменении страниц, ручная пересборка и cron-задача.",
-            "version": "1.0.3",
+            "description": "Генерация sitemap.xml и robots.txt и SEO-аудит сайта: Title, Description, H1, alt и битые внутренние ссылки.",
+            "version": "1.1.0",
+            "min_core": "2.5.0",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_seo-tools.zip",
-            "sha256": "446bd0d26aec626bab165f9f1b432fdb2359b2dae6bca22191a3f5b48ebee4dc"
+            "sha256": "608bcf94a141bbc5d750b324020d8a27c9ef70a981d7e32e131a36d5783207ea"
         },
         "trash": {
             "type": "plugin",

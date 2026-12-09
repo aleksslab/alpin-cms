@@ -12,12 +12,14 @@
 | `data/trash/*.json` | Корзина (удалённые страницы и меню) |
 | `data/preview/{preview_id}.json` | Временные preview (из конструктора) |
 | `data/history/{history_key}/*.json` | История изменений страниц (снапшоты) |
+| `data/leads/{id}.json` | Заявки с форм сайта и `callback` |
 | `config/data/credentials.json` | Логин/хеш |
 | `config/data/modules.json` | Список модулей |
 | `config/data/plugins.json` | Список плагинов |
 | `config/data/templates.json` | Список шаблонов |
 | `config/data/cron_state.json` | Время последних запусков фоновых задач |
 | `config/data/login_attempts.json` | Логин-попытки, баны IP |
+| `config/data/mail_log.json` | Журнал исходящей почты |
 | `config/logs/admin.log` | Логи (**не** JSON) |
 
 ---
@@ -583,6 +585,59 @@
 
 ---
 
+## 📄 `data/leads/{id}.json`
+
+Заявки с форм сайта. Пишет ядро (`config/core/leads.php`), читает и показывает
+плагин `leads`; заявки плагина `callback` попадают в то же хранилище.
+
+**ID:** `ГГГГММДД-ЧЧММСС-xxxxxxxx` (8 hex). Имя файла — `<id>.json`.
+Невалидный ID отсекается до работы с путём.
+
+```json
+{
+    "source": "lead-form",
+    "form_title": "Заявка с лендинга",
+    "page": "/contacts",
+    "name": "Иван",
+    "email": "ivan@example.com",
+    "phone": "+7 900 111-22-33",
+    "message": "Текст обращения",
+    "extra": {"Вопрос 1": "Да"},
+    "ip": "127.0.0.1",
+    "user_agent": "Mozilla/5.0 ...",
+    "status": "new",
+    "note": "Перезвонили",
+    "id": "20261209-104345-715e39dd",
+    "created_at": 1796802225,
+    "mail": {"sent": true, "error": "", "at": 1796802226},
+    "updated_at": 1796802300
+}
+```
+
+| Поле | Тип | Описание |
+|------|-----|----------|
+| `source` | string | `contacts`, `lead-form`, `quiz`, `callback`, `other` |
+| `form_title` | string | Заголовок формы из модуля или плагина |
+| `page` | string | Путь страницы из referer |
+| `name`, `email`, `phone`, `message` | string | Данные посетителя (теги вырезаны) |
+| `extra` | object | Ответы квиза, тип питомца и прочие пары «подпись → значение» |
+| `ip`, `user_agent` | string | Для антиспама и разбора инцидентов |
+| `status` | string | `new`, `in_progress`, `closed` |
+| `note` | string | Заметка администратора (до 1000 символов) |
+| `mail` | object | Результат последней отправки письма: `sent`, `error`, `at` |
+| `updated_at` | int | Появляется после смены статуса или заметки |
+
+**Жизненный цикл:**
+
+- **Создаётся** — `lead_store()` до вызова `send_site_mail()`: сбой SMTP заявку
+  не теряет, результат письма дописывается в `mail`.
+- **Обновляется** — `lead_update()` (статус, заметка), `lead_set_mail()`.
+- **Удаляется** — `lead_delete()` из вкладки «Заявки» либо очисткой журнала.
+
+Автоочистки по сроку нет: удаление только вручную. Каталог закрыт `data/.htaccess`.
+
+---
+
 ## 📄 `sitemap.xml` и `robots.txt` (корень)
 
 Создаются плагином **SEO-инструменты** (`seo-tools`). Ядро файлы не генерирует.
@@ -826,6 +881,33 @@
 `SECURITY_FORM_LOCKOUT_MINUTES` (15), настройки `settings` на него не влияют.
 После третьей ошибки сессия завершается, а ключ IP живёт до конца паузы.
 Успешный вход или верный текущий пароль ключ удаляют.
+
+---
+
+## 📄 `config/data/mail_log.json`
+
+Журнал исходящей почты. Пишется ядром (`config/core/mail.php`) на каждой
+попытке `send_site_mail()` — и с фронта, и из админки. Показывается во вкладке
+«Логи системы» плагина `logs`.
+
+```json
+[
+    {"time": 1796802226, "to": "info@example.com", "subject": "Новое сообщение с сайта", "sent": true, "error": ""},
+    {"time": 1796802301, "to": "info@example.com", "subject": "Заявка на обратный звонок", "sent": false, "error": "SMTP Error: Could not authenticate."}
+]
+```
+
+| Поле | Тип | Описание |
+|------|-----|----------|
+| `time` | int | Unix timestamp попытки |
+| `to` | string | Получатель из настроек агента (или собственный получатель плагина) |
+| `subject` | string | Тема письма |
+| `sent` | bool | Отправлено |
+| `error` | string | Текст ошибки SMTP (пусто при успехе) |
+
+Хранятся последние 200 записей — старые вытесняются при записи. Файл читается
+`mail_log_entries()`, очищается `mail_log_clear()`; каталог закрыт
+`config/data/.htaccess`, в git не входит.
 
 ---
 

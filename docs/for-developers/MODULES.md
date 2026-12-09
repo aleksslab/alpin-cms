@@ -85,6 +85,7 @@ my-module.zip
 | `icon` | string | Lucide-класс (`icon-box`, `icon-star`, ...). |
 | `description` | string | Короткое описание. |
 | `version` | string | Semver-версия. |
+| `min_core` | string | Необязательный. Минимальная версия ядра (SemVer). Заполняется, если модуль использует функции, появившиеся в конкретной версии. Попадает в `catalog.json`. Ядро проверяет поле при установке и обновлении ZIP (`isMinCoreSatisfied()`); по нему же каталог отдаёт совместимую версию. |
 | `author` | string | Автор. |
 | `has_settings` | bool | Есть ли форма настроек. Если `false` — модуль без настроек, `admin/module.php` не нужен. |
 | `auto_unpack` | bool | **См. «Распаковка модуля» ниже.** |

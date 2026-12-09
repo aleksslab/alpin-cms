@@ -22,6 +22,9 @@ require_once __DIR__ . '/mail.php';
 // Система хуков (Actions, Filters, Routes)
 require_once __DIR__ . '/hooks.php';
 
+// Заявки с сайта: единое хранилище data/leads/
+require_once __DIR__ . '/leads.php';
+
 // Реестр фоновых задач (кронов)
 require_once __DIR__ . '/cron.php';
 

@@ -8,6 +8,7 @@
 /data/preview/*.json
 /data/history/*
 /data/callback/*.json
+/data/leads/*.json
 /data/updates_cache.json
 /data/search_index.json
 
