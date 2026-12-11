@@ -144,9 +144,12 @@ function dispatch_custom_route(string $slug): bool {
  * @param string $title Заголовок в меню
  * @param string $icon  Класс иконки Lucide (например, 'icon-refresh-cw')
  * @param string $group Группа ('modules' или 'system'). По умолчанию 'system'.
+ * @param string $page  Файл страницы вкладки. Нужен, если у плагина уже есть
+ *                      вкладка с его ID: тогда адрес страницы не совпадает
+ *                      с папкой плагина (config/plugins/{id}/admin-page.php).
  * @return void
  */
-function add_admin_tab(string $id, string $title, string $icon = 'icon-puzzle', string $group = 'system'): void {
+function add_admin_tab(string $id, string $title, string $icon = 'icon-puzzle', string $group = 'system', string $page = ''): void {
     // Валидация ID
     if (!isValidId($id)) {
         return;
@@ -161,6 +164,7 @@ function add_admin_tab(string $id, string $title, string $icon = 'icon-puzzle', 
         'title'   => $title,
         'icon'    => $icon,
         'group'   => $group, // 'modules' или 'system'
+        'page'    => $page,
         'visible' => true
     ];
 }

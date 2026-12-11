@@ -502,6 +502,7 @@ $result = getPagesListPaginated(1, 25);
 | `edit_page_preview_block` | action | Блок preview в форме редактирования страницы | `$page`, `$pageId` |
 | `edit_page_scripts` | action | Скрипты редактора страницы (create и edit) | `$pageId`, `$isEdit` |
 | `site_preview_banner` | action | Баннер предпросмотра на фронте | `$isPreview` |
+| `site_before_route` | action | В `resolve_route()` после preview, до кастомных маршрутов и страниц | `$slug`, `$isPreview` |
 | `save_settings_data` | filter | Массив настроек перед сохранением (при полном сохранении — собранный из POST, при сохранении из плагина — текущий `settings.json`) | `$newSettings` |
 | `page_scheduling_enabled` | filter | Доступно ли планирование публикации. По умолчанию `false`: статус «По расписанию» и поля дат в редакторе не показываются | `$enabled` |
 | `trash_enabled` | filter | Доступна ли корзина. По умолчанию `false`: удаление окончательное, кнопки и модалки нет | `$enabled` |
@@ -512,6 +513,31 @@ $result = getPagesListPaginated(1, 25);
 | `lead_updated` | action | После смены статуса или заметки заявки | `$lead` |
 | `lead_deleted` | action | После удаления заявки | `$id` |
 | `mail_sent` | action | После попытки отправки письма (успех и ошибка) | `$to`, `$subject`, `$sent`, `$error` |
+
+#### `site_before_route($slug, $isPreview)`
+
+Единственная точка, где плагин перехватывает запрос раньше кастомных
+маршрутов и страниц — например, отдаёт `301`/`302`. Вызывается всегда,
+включая предпросмотр: `$isPreview` приходит вторым аргументом.
+
+Контракт:
+
+- ничего не выводить до решения: после любого `echo` `headers_sent()` станет
+  `true`, и `Location` уже не отправить;
+- забрал запрос — отправь заголовки и заверши выполнение через `exit`;
+- после `exit` остальные обработчики не выполняются, поэтому порядок задаёт
+  приоритет `add_action(..., 1)`.
+
+```php
+add_action('site_before_route', function ($slug, $isPreview) {
+    if ($isPreview) {
+        return;
+    }
+
+    // header('Location: /new', true, 301);
+    // exit;
+}, 1);
+```
 
 #### `isPageSchedulingEnabled(): bool`
 

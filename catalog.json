@@ -1,6 +1,6 @@
 {
     "core": {
-        "version": "2.6.0",
+        "version": "2.6.1",
         "download_url": "https:\/\/github.com\/AlekSSLab\/alpin-cms\/releases\/latest"
     },
     "extensions": {
@@ -9,9 +9,9 @@
             "name": "Аналитика",
             "description": "Яндекс.Метрика и Google Analytics 4: счётчики загружаются только после согласия в Cookie-согласии.",
             "version": "1.0.0",
-            "min_core": "2.5.0",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_analytics.zip",
-            "sha256": "4acdecccfb5299a10aaf29fe6692a4148d9b999fca429c5839d8c1c5153aec06"
+            "sha256": "4acdecccfb5299a10aaf29fe6692a4148d9b999fca429c5839d8c1c5153aec06",
+            "min_core": "2.5.0"
         },
         "before-after": {
             "type": "module",
@@ -348,9 +348,9 @@
             "name": "Заявки",
             "description": "Инбокс обращений с сайта: статусы, заметки, фильтры и экспорт в CSV",
             "version": "1.0.0",
-            "min_core": "2.6.0",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_leads.zip",
-            "sha256": "10c13bcd4e903b5ac867dae69b1e27d3d77ad1fde9b3723997039c7e15dd30b4"
+            "sha256": "10c13bcd4e903b5ac867dae69b1e27d3d77ad1fde9b3723997039c7e15dd30b4",
+            "min_core": "2.6.0"
         },
         "logs": {
             "type": "plugin",
@@ -424,11 +424,25 @@
         "seo-tools": {
             "type": "plugin",
             "name": "SEO-инструменты",
-            "description": "Генерация sitemap.xml и robots.txt и SEO-аудит сайта: Title, Description, H1, alt и битые внутренние ссылки.",
+            "description": "Sitemap.xml, robots.txt, SEO-аудит сайта и менеджер редиректов.",
             "version": "1.1.0",
-            "min_core": "2.5.0",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_seo-tools.zip",
-            "sha256": "608bcf94a141bbc5d750b324020d8a27c9ef70a981d7e32e131a36d5783207ea"
+            "sha256": "608bcf94a141bbc5d750b324020d8a27c9ef70a981d7e32e131a36d5783207ea",
+            "min_core": "2.5.0",
+            "versions": [
+                {
+                    "version": "1.2.0",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_seo-tools-1.2.0.zip",
+                    "sha256": "31930f292d2380ee66639f9e17e013f7b8dfb5f619bf52d43724d4499bb974dc",
+                    "min_core": "2.6.1"
+                },
+                {
+                    "version": "1.1.0",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_seo-tools.zip",
+                    "sha256": "608bcf94a141bbc5d750b324020d8a27c9ef70a981d7e32e131a36d5783207ea",
+                    "min_core": "2.5.0"
+                }
+            ]
         },
         "trash": {
             "type": "plugin",

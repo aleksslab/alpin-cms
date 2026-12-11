@@ -286,7 +286,8 @@ if ($isAuth) {
                             <?php 
                             $isActive = ($currentTab === $tabItem['id']);
                             $activeClass = $isActive ? 'active' : ''; 
-                            $tabHasDocs = docs_plugin_readme_path($tabItem['id']) !== null;
+                            $tabDocsId = get_admin_tab_plugin_id($tabItem['id']);
+                            $tabHasDocs = docs_plugin_readme_path($tabDocsId) !== null;
                             ?>
                             <div class="sidebar-tab-row">
                                 <a href="index.php?tab=<?php echo urlencode($tabItem['id']); ?>" class="sidebar-menu-link <?php echo $activeClass; ?> flex items-center justify-between w-full">
@@ -300,7 +301,7 @@ if ($isAuth) {
                                     <?php endif; ?>
                                 </a>
                                 <?php if ($tabHasDocs): ?>
-                                    <a href="index.php?tab=docs&amp;doc=<?php echo urlencode('plugin:' . $tabItem['id']); ?>"
+                                    <a href="index.php?tab=docs&amp;doc=<?php echo urlencode('plugin:' . $tabDocsId); ?>"
                                        class="sidebar-tab-help" title="Справка по плагину" aria-label="Справка по плагину">
                                         <span class="icon-book-open text-xs"></span>
                                     </a>
@@ -337,7 +338,7 @@ if ($isAuth) {
                                     <span><?php echo e($tabItem['title']); ?></span>
                                 </a>
                                 <?php if ($tabHasDocs): ?>
-                                    <a href="index.php?tab=docs&amp;doc=<?php echo urlencode('plugin:' . $tabItem['id']); ?>"
+                                    <a href="index.php?tab=docs&amp;doc=<?php echo urlencode('plugin:' . $tabDocsId); ?>"
                                        class="sidebar-tab-help" title="Справка по плагину" aria-label="Справка по плагину">
                                         <span class="icon-book-open text-xs"></span>
                                     </a>
@@ -364,6 +365,12 @@ if ($isAuth) {
                     $pluginPageFile = null;
                     if (!$adminModuleExists) {
                         $pluginPageFile = PLUGINS_DIR . DIRECTORY_SEPARATOR . $currentTab . DIRECTORY_SEPARATOR . 'admin-page.php';
+
+                        // Дополнительная вкладка плагина: у неё свой файл,
+                        // зарегистрированный через add_admin_tab().
+                        if (!file_exists($pluginPageFile) && function_exists('get_admin_tab_page')) {
+                            $pluginPageFile = get_admin_tab_page($currentTab);
+                        }
                     }
                     
                     $isSystemTab = in_array($currentTab, ['sections', 'config_vars', 'security']);
