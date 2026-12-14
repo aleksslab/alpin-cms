@@ -280,7 +280,20 @@
             "description": "Создание, восстановление и скачивание резервных копий",
             "version": "1.0.7",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_backups.zip",
-            "sha256": "28bbe00bac37bb3a2331349f7858f29fa14983974917bf4f278ea73e72efced5"
+            "sha256": "28bbe00bac37bb3a2331349f7858f29fa14983974917bf4f278ea73e72efced5",
+            "versions": [
+                {
+                    "version": "1.0.8",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_backups-1.0.8.zip",
+                    "sha256": "0eabb3de21364bc93e0019ba6dc827e4052a443843f95417f47074925e236cfb",
+                    "min_core": "2.7.0"
+                },
+                {
+                    "version": "1.0.7",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_backups.zip",
+                    "sha256": "28bbe00bac37bb3a2331349f7858f29fa14983974917bf4f278ea73e72efced5"
+                }
+            ]
         },
         "callback": {
             "type": "plugin",
@@ -339,9 +352,27 @@
             "type": "plugin",
             "name": "История изменений",
             "description": "Снапшоты версий страниц, сравнение и откат контента, лимит версий и автоочистка при удалении страницы.",
-            "version": "1.1.0",
-            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_history-1.1.0.zip",
-            "sha256": "1e967a13269b1c1b32211a82f62c8641ab884164258e0f4580da2075a7dfae6b"
+            "version": "1.0.2",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_history.zip",
+            "sha256": "40a36e31b55a6bd571c6560aee5f518b8d3c002d355308ed097e7162e6cd1b17",
+            "versions": [
+                {
+                    "version": "1.1.1",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_history-1.1.1.zip",
+                    "sha256": "2eb5e8a0c8f5c304fda8aacc4e6f6a6ed2ad03f02de588cd8b5b1033c93da46d",
+                    "min_core": "2.7.0"
+                },
+                {
+                    "version": "1.1.0",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_history-1.1.0.zip",
+                    "sha256": "1e967a13269b1c1b32211a82f62c8641ab884164258e0f4580da2075a7dfae6b"
+                },
+                {
+                    "version": "1.0.2",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_history.zip",
+                    "sha256": "40a36e31b55a6bd571c6560aee5f518b8d3c002d355308ed097e7162e6cd1b17"
+                }
+            ]
         },
         "leads": {
             "type": "plugin",
@@ -350,7 +381,21 @@
             "version": "1.0.0",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_leads.zip",
             "sha256": "10c13bcd4e903b5ac867dae69b1e27d3d77ad1fde9b3723997039c7e15dd30b4",
-            "min_core": "2.6.0"
+            "min_core": "2.6.0",
+            "versions": [
+                {
+                    "version": "1.0.1",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_leads-1.0.1.zip",
+                    "sha256": "33c09fd195f0ae52ff171adace1741f073e5da3fcf41c84011e2f3a7eec5e7df",
+                    "min_core": "2.7.0"
+                },
+                {
+                    "version": "1.0.0",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_leads.zip",
+                    "sha256": "10c13bcd4e903b5ac867dae69b1e27d3d77ad1fde9b3723997039c7e15dd30b4",
+                    "min_core": "2.6.0"
+                }
+            ]
         },
         "logs": {
             "type": "plugin",
@@ -360,6 +405,12 @@
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_logs.zip",
             "sha256": "56b5d7337b9bf0c5af71998f9ddb77bd5f3a58e1bc9043777a7d79f5ff56feee",
             "versions": [
+                {
+                    "version": "1.0.8",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_logs-1.0.8.zip",
+                    "sha256": "b4bcf819d58de441ac7e89e4083ef43cec893e1b90f13e32bf4865abe13154a5",
+                    "min_core": "2.7.0"
+                },
                 {
                     "version": "1.0.7",
                     "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_logs-1.0.7.zip",
@@ -387,7 +438,20 @@
             "description": "Конвертация изображений в WebP, статистика и массовая обработка.",
             "version": "1.0.3",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_media-optimization.zip",
-            "sha256": "4f73518d3b2aa234375947bc1248aef2aaf2dfad5756ef044efdf4a0a1ab0b20"
+            "sha256": "4f73518d3b2aa234375947bc1248aef2aaf2dfad5756ef044efdf4a0a1ab0b20",
+            "versions": [
+                {
+                    "version": "1.0.4",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_media-optimization-1.0.4.zip",
+                    "sha256": "dba9ec568a40084e1c2173ab35850280e726030bd36f4da33c5be125d642a4b2",
+                    "min_core": "2.7.0"
+                },
+                {
+                    "version": "1.0.3",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_media-optimization.zip",
+                    "sha256": "4f73518d3b2aa234375947bc1248aef2aaf2dfad5756ef044efdf4a0a1ab0b20"
+                }
+            ]
         },
         "preview": {
             "type": "plugin",
@@ -403,7 +467,20 @@
             "description": "Cron-публикация и архивация страниц по расписанию (publish_at \/ unpublish_at).",
             "version": "1.0.5",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_publish.zip",
-            "sha256": "72d7140ec0baefe67cb33ae54c6ff1f1b0098618df378ceafd9ed8b0d3b47473"
+            "sha256": "72d7140ec0baefe67cb33ae54c6ff1f1b0098618df378ceafd9ed8b0d3b47473",
+            "versions": [
+                {
+                    "version": "1.0.6",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_publish-1.0.6.zip",
+                    "sha256": "5b3fd12c0760bf34305fb32e72066f4beeea0c8d4f43ad47c0210ed8e9cf39f8",
+                    "min_core": "2.7.0"
+                },
+                {
+                    "version": "1.0.5",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_publish.zip",
+                    "sha256": "72d7140ec0baefe67cb33ae54c6ff1f1b0098618df378ceafd9ed8b0d3b47473"
+                }
+            ]
         },
         "scheduler": {
             "type": "plugin",
@@ -419,7 +496,20 @@
             "description": "Индекс опубликованных страниц, страница результатов \/search и модуль поиска для сайта",
             "version": "1.0.8",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_search.zip",
-            "sha256": "a80f65a45552528c474bf04f8b4d55d2cb638a5618c393c061412d460bcae971"
+            "sha256": "a80f65a45552528c474bf04f8b4d55d2cb638a5618c393c061412d460bcae971",
+            "versions": [
+                {
+                    "version": "1.0.9",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_search-1.0.9.zip",
+                    "sha256": "ec9a9c78b9a28a4d74a791e88a28c6fd827640d7a147af1fb2cceb5d93df1e2b",
+                    "min_core": "2.7.0"
+                },
+                {
+                    "version": "1.0.8",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_search.zip",
+                    "sha256": "a80f65a45552528c474bf04f8b4d55d2cb638a5618c393c061412d460bcae971"
+                }
+            ]
         },
         "seo-tools": {
             "type": "plugin",
@@ -430,6 +520,12 @@
             "sha256": "608bcf94a141bbc5d750b324020d8a27c9ef70a981d7e32e131a36d5783207ea",
             "min_core": "2.5.0",
             "versions": [
+                {
+                    "version": "1.2.1",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_seo-tools-1.2.1.zip",
+                    "sha256": "afd984a41423aac70e1e62d220d927b3ae613da7cee33122fb2b53c7c118d41f",
+                    "min_core": "2.7.0"
+                },
                 {
                     "version": "1.2.0",
                     "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_seo-tools-1.2.0.zip",
@@ -450,7 +546,20 @@
             "description": "Мягкое удаление страниц и меню: восстановление, окончательное удаление и очистка корзины.",
             "version": "1.0.2",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_trash.zip",
-            "sha256": "05ae6a7ea9a8dc496638f5873c7af4ee926823363728ad153d3249f4e3ec5871"
+            "sha256": "05ae6a7ea9a8dc496638f5873c7af4ee926823363728ad153d3249f4e3ec5871",
+            "versions": [
+                {
+                    "version": "1.0.3",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_trash-1.0.3.zip",
+                    "sha256": "fc1865172ef92225493aa42f70a1106d0ccc04501697feb8e575d6a3e2c1802f",
+                    "min_core": "2.7.0"
+                },
+                {
+                    "version": "1.0.2",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_trash.zip",
+                    "sha256": "05ae6a7ea9a8dc496638f5873c7af4ee926823363728ad153d3249f4e3ec5871"
+                }
+            ]
         },
         "updates": {
             "type": "plugin",
@@ -458,7 +567,20 @@
             "description": "Проверка новых версий ядра, модулей и плагинов",
             "version": "0.9.4",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_updates.zip",
-            "sha256": "637f5797d9e6d75daf73e023c5b655aeb6436160c892c97bfa65b7396871f622"
+            "sha256": "637f5797d9e6d75daf73e023c5b655aeb6436160c892c97bfa65b7396871f622",
+            "versions": [
+                {
+                    "version": "0.9.5",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_updates-0.9.5.zip",
+                    "sha256": "a682cbabbbaed78fd1412e2cfcc9836bb0fad7c3dc2566634e0e0ee8eb68c0c1",
+                    "min_core": "2.7.0"
+                },
+                {
+                    "version": "0.9.4",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_updates.zip",
+                    "sha256": "637f5797d9e6d75daf73e023c5b655aeb6436160c892c97bfa65b7396871f622"
+                }
+            ]
         }
     }
 }
