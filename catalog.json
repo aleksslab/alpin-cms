@@ -378,9 +378,6 @@
             "type": "plugin",
             "name": "Заявки",
             "description": "Инбокс обращений с сайта: статусы, заметки, фильтры и экспорт в CSV",
-            "version": "1.0.0",
-            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_leads.zip",
-            "sha256": "10c13bcd4e903b5ac867dae69b1e27d3d77ad1fde9b3723997039c7e15dd30b4",
             "min_core": "2.6.0",
             "versions": [
                 {

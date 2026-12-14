@@ -14,6 +14,35 @@ if (!defined('APP_ROOT')) {
  * @return void
  */
 function handle_admin_ajax_actions(): void {
+    // --- ТРАНСЛИТЕРАЦИЯ ДЛЯ SLUG (ЯДРО) ---
+    // Собственный эндпоинт ядра. Плагины и их API здесь не участвуют:
+    // страницы зовут `ajax=translit`, ядро отвечает через cms_transliterate().
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'translit') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, max-age=0');
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Метод не поддерживается']);
+            exit;
+        }
+
+        if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Ошибка безопасности: невалидный CSRF-токен.']);
+            exit;
+        }
+
+        require_once __DIR__ . '/admin_controller.php';
+
+        $text = trim((string)($_POST['text'] ?? ''));
+        echo json_encode(
+            ['transliterated' => cms_transliterate($text)],
+            JSON_UNESCAPED_UNICODE
+        );
+        exit;
+    }
+
     // --- ПРОВОДНИК (GET/POST) ---
     // Обрабатывается плагином filemanager на admin_init.
 

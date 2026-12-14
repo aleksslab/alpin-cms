@@ -567,6 +567,46 @@ function fetch_catalog(string $url, ?string &$error = null): ?array {
 }
 
 /**
+ * Синхронизирует блок ядра в кеше обновлений с установленной версией.
+ *
+ * После ручного обновления (распаковка архива поверх) в
+ * data/updates_cache.json остаётся прежняя версия ядра, и вкладка
+ * «Обновления» продолжает предлагать уже установленную версию.
+ * Правим только блок ядра: списки плагинов и модулей не трогаем,
+ * следующий «Проверить сейчас» всё равно пересоберёт кеш целиком.
+ *
+ * @return void
+ */
+function normalize_updates_cache_core(): void {
+    if (!defined('CMS_VERSION')) {
+        return;
+    }
+
+    $cacheFile = DATA_DIR . 'updates_cache.json';
+    if (!is_file($cacheFile)) {
+        return;
+    }
+
+    $raw = @file_get_contents($cacheFile);
+    $cache = $raw !== false ? json_decode($raw, true) : null;
+    if (!is_array($cache) || empty($cache['data']['core']) || !is_array($cache['data']['core'])) {
+        return;
+    }
+
+    $cachedCore = (string)($cache['data']['core']['current'] ?? '');
+    if ($cachedCore === CMS_VERSION) {
+        return;
+    }
+
+    $cache['data']['core']['current'] = CMS_VERSION;
+    $latest = (string)($cache['data']['core']['latest'] ?? '');
+    $cache['data']['core']['update_available'] = $latest !== ''
+        && version_compare($latest, CMS_VERSION, '>');
+
+    safeFileWrite($cacheFile, json_encode($cache, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+}
+
+/**
  * Скачивает каталог, сравнивает с установленными и обновляет кеш.
  *
  * @param string      $catalogUrl URL каталога

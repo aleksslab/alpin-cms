@@ -546,9 +546,10 @@ function requireSecurityConfirmation(string $action, string $password = ''): ?ar
  * и «перчиной», затем хэширует `password_hash()`.
  *
  * @param string $newPassword Новый пароль
+ * @param string $login       Логин, с которым будет выполняться вход
  * @return string Хэш или пустая строка при ошибке
  */
-function handleLiveHashGeneration(string $newPassword): string {
+function handleLiveHashGeneration(string $newPassword, string $login = ''): string {
     if (!file_exists(CMS_PEPPER_FILE)) {
         $randomPepper = bin2hex(random_bytes(32));
         file_put_contents(CMS_PEPPER_FILE, $randomPepper);
@@ -556,7 +557,10 @@ function handleLiveHashGeneration(string $newPassword): string {
 
     $pepper = trim(file_get_contents(CMS_PEPPER_FILE));
     $creds = file_exists(CMS_CREDS_FILE) ? (json_decode(file_get_contents(CMS_CREDS_FILE), true) ?? []) : [];
-    $currentLogin = $creds['login'] ?? 'admin';
+    $currentLogin = (string)($creds['login'] ?? '');
+    if ($currentLogin === '') {
+        $currentLogin = $login !== '' ? $login : 'admin';
+    }
     
     if (!empty($pepper)) {
         $secureMix = hash_hmac('sha256', $newPassword, $currentLogin . $pepper);

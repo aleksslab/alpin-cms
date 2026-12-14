@@ -42,6 +42,7 @@ if (function_exists('loadActivePlugins')) {
 
 $error = '';
 $generatedHash = '';
+$generatedLogin = '';
 $successMessage = '';
 
 // =========================================================================
@@ -87,10 +88,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['generate_submit'])) {
     }
     
     $newPassword = $_POST['new_password'] ?? '';
+    $newLogin = preg_replace('/[\r\n\t]+/', '', trim((string)($_POST['new_login'] ?? 'admin')));
+    if ($newLogin === '') {
+        $newLogin = 'admin';
+    }
     if (!empty($newPassword)) {
-        $generatedHash = handleLiveHashGeneration($newPassword);
+        $generatedHash = handleLiveHashGeneration($newPassword, $newLogin);
         if ($generatedHash === '') {
             $error = admin_error();
+        } else {
+            $generatedLogin = $newLogin;
         }
     }
 }
@@ -124,7 +131,13 @@ if ($isAuth) {
     $bfData = getLoginAttemptsData();
     checkAdminSessionTimeout($bfData);
     $sessionLifetime = getAdminSessionTimeoutSeconds($bfData);
-    
+
+    // После ручного обновления ядра кеш «Обновлений» хранит старую версию —
+    // синхронизируем её до отрисовки вкладки и виджета дашборда.
+    if (function_exists('normalize_updates_cache_core')) {
+        normalize_updates_cache_core();
+    }
+
     require_once 'core/admin_controller.php';    
     
     // --- ВИРТУАЛЬНЫЕ КРОНЫ (БЭКАП И ПУБЛИКАЦИЯ) ---

@@ -41,7 +41,12 @@ $template = loadTemplate($page['template'] ?? 'full-width');
 $zones = $template['zones'] ?? ['main' => ['class' => '']];
 
 $modules = getModulesData();
-$rows = $page['rows'] ?? [];
+// Ряды приходят из edit.php: на ошибке валидации это POST, иначе — сохранённая
+// страница. Не перезаписываем их пустым $page при создании, иначе конструктор
+// теряет добавленные блоки после любой ошибки формы (например, пустого slug).
+if (!isset($rows) || !is_array($rows)) {
+    $rows = $page['rows'] ?? [];
+}
 
 $rowsByZone = [];
 foreach ($rows as $row) {

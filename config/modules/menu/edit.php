@@ -7,6 +7,7 @@ if (!defined('APP_ROOT') || empty($_SESSION['admin_auth'])) {
 // Определяем режим
 $isEdit = isset($_GET['id']) && !empty($_GET['id']);
 $menuId = $isEdit ? $_GET['id'] : '';
+$isPost = ($_SERVER['REQUEST_METHOD'] === 'POST') && isset($_POST['save_menu']);
 
 // Загружаем данные меню
 $menuData = $isEdit ? loadMenu($menuId) : null;
@@ -18,9 +19,24 @@ if ($isEdit && !$menuData) {
     exit;
 }
 
-// Данные по умолчанию
-$menuName = $menuData['name'] ?? '';
-$menuItems = $menuData['items'] ?? [];
+// Данные по умолчанию. На ошибке валидации форма перерисовывается из POST,
+// чтобы не терять название и добавленные пункты.
+$formMenuName = $menuData['name'] ?? '';
+$formMenuId = $isEdit ? $menuId : '';
+$formMenuItems = $menuData['items'] ?? [];
+
+if ($isPost) {
+    $formMenuName = trim((string)($_POST['menu_name'] ?? ''));
+    $formMenuId = trim((string)($_POST['menu_id'] ?? ''));
+    $postedItems = json_decode((string)($_POST['menu_items_json'] ?? ''), true);
+    if (is_array($postedItems)) {
+        $formMenuItems = $postedItems;
+    }
+}
+
+$menuName = $formMenuName;
+$menuItems = $formMenuItems;
+$formActionUrl = 'index.php?tab=menu&action=' . ($isEdit ? 'edit&id=' . rawurlencode($menuId) : 'create');
 
 // Получаем ID главного меню
 $mainMenuId = getMainMenuId();
@@ -66,10 +82,9 @@ $token = $_SESSION['csrf_token'] ?? '';
 
 <?php renderFlash() ?>
 
-<form method="POST" action="index.php?tab=menu" id="menu-edit-form" class="space-y-6">
+<form method="POST" action="<?php echo e($formActionUrl); ?>" id="menu-edit-form" class="space-y-6">
     <input type="hidden" name="csrf_token" value="<?php echo $token; ?>">
     <input type="hidden" name="save_menu" value="1">
-    <input type="hidden" name="menu_id" value="<?php echo e($menuId); ?>">
     
     <!-- ===== JSON ДАННЫХ ===== -->
     <input type="hidden" name="menu_items_json" id="menu-items-json-input" value='<?php echo htmlspecialchars(json_encode($menuItems, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>'>
@@ -89,10 +104,10 @@ $token = $_SESSION['csrf_token'] ?? '';
             <div class="editor-field">
                 <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">ID меню <span class="text-rose-500">*</span></label>
                 <input type="text" name="menu_id" id="menu-id-input" 
-                       value="<?php echo $isEdit ? e($menuId) : ''; ?>" 
+                       value="<?php echo e($formMenuId); ?>"
                        placeholder="avtomaticheski" 
                        class="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:border-[var(--primary-color)]">
-                <div class="text-[10px] text-slate-400 mt-1">Только латиница, цифры, дефис и подчёркивание. Будет использован в URL: <span id="menu-id-preview" class="text-[var(--primary-color)] font-semibold">/<?php echo $isEdit ? e($menuId) : ''; ?></span></div>
+                <div class="text-[10px] text-slate-400 mt-1">Только латиница, цифры, дефис и подчёркивание. Будет использован в URL: <span id="menu-id-preview" class="text-[var(--primary-color)] font-semibold">/<?php echo e($formMenuId); ?></span></div>
                 <?php if ($isEdit): ?>
                     <input type="hidden" name="menu_id_original" value="<?php echo e($menuId); ?>">
                 <?php endif; ?>

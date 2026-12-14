@@ -830,10 +830,13 @@ POST-форма ──► config/index.php ──► admin_controller.php ──
 
 ### Проводник (плагин `filemanager`)
 
-Файловый менеджер вынесен из ядра. Серверная логика, AJAX-диспетчер
-(`fm_api_action` на `admin_init`), разметка вкладки и ассеты — в
-`config/plugins/filemanager/`. Вкладка регистрируется через `admin_tab`
-в `plugin.json`; в ядре остаются только загрузчик плагинов и хуки.
+Файловый менеджер вынесен из ядра. Серверная логика, AJAX-диспетчер,
+разметка вкладки и ассеты — в `config/plugins/filemanager/`. Вкладка
+регистрируется через `admin_tab` в `plugin.json`; в ядре остаются только
+загрузчик плагинов и хуки.
+
+Генерация slug — в ядре: `ajax=translit` (`admin_ajax.php`,
+`cms_transliterate()`) не зависит от плагинов.
 
 ---
 

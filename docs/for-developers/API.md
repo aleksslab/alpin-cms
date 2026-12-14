@@ -1858,9 +1858,14 @@ if (verifyAdminCredentials($login, $password)) { ... }
 
 ---
 
-### `handleLiveHashGeneration(string $newPassword): string`
+### `handleLiveHashGeneration(string $newPassword, string $login = ''): string`
 
 **Генерация хеша пароля** (**только до первой настройки**).
+
+Хеш привязан к паре «логин + пароль»: если `credentials.json` ещё нет,
+логин берётся из параметра `$login` (по умолчанию `admin`), иначе — из
+`credentials.json`. Поэтому логин, указанный в форме генератора, должен
+совпадать с `login` в файле.
 
 ---
 
@@ -1890,6 +1895,12 @@ HTML скрытой sticky-полосы предупреждения. Данны
 
 GET-эндпоинт таймера. Продлевает сессию и отдаёт JSON
 `{ok, remaining, lifetime, warn}`; без авторизации — `401`.
+
+### `index.php?ajax=translit`
+
+POST-эндпоинт генератора slug. Принимает `text` и `csrf_token`, отдаёт
+`{"transliterated":"..."}`. Обрабатывается ядром (`admin_ajax.php`,
+`cms_transliterate()`) и не зависит от плагинов.
 
 ---
 

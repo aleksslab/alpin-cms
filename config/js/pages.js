@@ -26,6 +26,41 @@
     var slugManuallyEdited = false;
     var slugGenerated = false;
 
+    // ===== ЛОКАЛЬНАЯ ТРАНСЛИТЕРАЦИЯ (fallback без filemanager) =====
+    // Серверный translit живёт в плагине filemanager, а на чистой установке
+    // его нет. Без карты кириллица вырезалась и slug оставался пустым.
+    var translitMap = {
+        'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd', 'е': 'e', 'ё': 'e',
+        'ж': 'zh', 'з': 'z', 'и': 'i', 'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm',
+        'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't', 'у': 'u',
+        'ф': 'f', 'х': 'h', 'ц': 'c', 'ч': 'ch', 'ш': 'sh', 'щ': 'sch',
+        'ъ': '', 'ы': 'y', 'ь': '', 'э': 'e', 'ю': 'yu', 'я': 'ya',
+        'і': 'i', 'ї': 'yi', 'є': 'ye', 'ґ': 'g', 'ў': 'u'
+    };
+
+    function localSlug(text) {
+        var lower = String(text).toLowerCase();
+        var out = '';
+        for (var i = 0; i < lower.length; i++) {
+            var ch = lower.charAt(i);
+            out += Object.prototype.hasOwnProperty.call(translitMap, ch) ? translitMap[ch] : ch;
+        }
+        return out;
+    }
+
+    function applySlug(raw) {
+        var slug = String(raw || '')
+            .toLowerCase()
+            .replace(/[^\w\s-]/g, '')
+            .replace(/[\s_-]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+
+        if (slugInput) slugInput.value = slug;
+        if (slugPreview) slugPreview.textContent = '/' + slug;
+        slugGenerated = true;
+        return slug;
+    }
+
     // ===== ГЕНЕРАЦИЯ SLUG ЧЕРЕЗ AJAX-ТРАНСЛИТЕРАЦИЮ =====
     function generateSlug(title, callback) {
         if (!title.trim() || slugGenerated) {
@@ -40,38 +75,19 @@
         formData.append('text', title);
         formData.append('csrf_token', csrfToken);
 
-        fetch('index.php?fm_api_action=1&action=translit', {
+        fetch('index.php?ajax=translit', {
             method: 'POST',
             body: formData
         })
         .then(function(response) { return response.json(); })
         .then(function(data) {
-            if (data.transliterated) {
-                var slug = data.transliterated
-                    .toLowerCase()
-                    .replace(/[^\w\s-]/g, '')
-                    .replace(/[\s_-]+/g, '-')
-                    .replace(/^-+|-+$/g, '');
-
-                slugInput.value = slug;
-                if (slugPreview) {
-                    slugPreview.textContent = '/' + (slug || '');
-                }
-                slugGenerated = true;
-                if (callback) callback(slug);
-            }
+            var serverSlug = data && typeof data.transliterated === 'string' ? data.transliterated : '';
+            var slug = applySlug(serverSlug !== '' ? serverSlug : localSlug(title));
+            if (callback) callback(slug);
         })
         .catch(function() {
-            // Fallback: простая транслитерация без сервера
-            var slug = title.toLowerCase()
-                .replace(/[^\w\s-]/g, '')
-                .replace(/[\s_-]+/g, '-')
-                .replace(/^-+|-+$/g, '');
-            slugInput.value = slug;
-            if (slugPreview) {
-                slugPreview.textContent = '/' + (slug || '');
-            }
-            slugGenerated = true;
+            // Fallback: локальная транслитерация без сервера
+            var slug = applySlug(localSlug(title));
             if (callback) callback(slug);
         });
     }
@@ -147,7 +163,15 @@
             var slug = slugInput ? slugInput.value.trim() : '';
             if (!slug) {
                 e.preventDefault();
-                generateSlug(title, function() {
+                generateSlug(title, function(generated) {
+                    if (!generated) {
+                        alert('Не удалось сгенерировать ЧПУ. Введите slug вручную: латиница, цифры, дефис или подчёркивание.');
+                        if (slugInput) {
+                            slugInput.focus();
+                            slugInput.scrollIntoView({ block: 'center' });
+                        }
+                        return;
+                    }
                     pageForm.submit();
                 });
             }

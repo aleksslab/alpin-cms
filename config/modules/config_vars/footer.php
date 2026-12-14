@@ -62,7 +62,7 @@
                            placeholder="Все права защищены.">
                     <p class="text-[10px] text-slate-400 mt-2">
                         Можно использовать HTML. Если оставить пустым — будет выводиться стандартный текст: 
-                        <span class="font-mono text-xs bg-white px-1 py-0.5 rounded border border-slate-200">&copy; <?php echo date('Y'); ?> <?php echo getPlainText($settingsData['name']); ?>. Все права защищены.</span>
+                        <span class="font-mono text-xs bg-white px-1 py-0.5 rounded border border-slate-200">&copy; <?php echo date('Y'); ?> <?php echo getPlainText($settingsData['name'] ?? ''); ?>. Все права защищены.</span>
                     </p>
                 </div>
             </div>

@@ -54,6 +54,11 @@
         
         <form method="POST" action="index.php" class="space-y-4 mb-4">
             <div>
+                <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Логин для входа</label>
+                <input type="text" name="new_login" value="<?php echo e($_POST['new_login'] ?? 'admin'); ?>" required autocomplete="username" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-[var(--primary-color)]" />
+                <p class="text-[10px] text-slate-400 mt-1">Такой же логин укажите в <span class="font-mono">config/data/credentials.json</span>.</p>
+            </div>
+            <div>
                 <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Придумайте пароль</label>
                 <input type="password" name="new_password" required autocomplete="new-password" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-[var(--primary-color)]" />
             </div>
@@ -64,7 +69,7 @@
             <div class="pt-4 border-t border-slate-100 space-y-2">
                 <label class="block text-xs font-bold text-slate-500 uppercase tracking-wide">Код безопасности:</label>
                 <textarea readonly class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono text-slate-700 resize-none h-24 select-all focus:outline-none"><?php echo e($generatedHash); ?></textarea>
-                <p class="text-[10px] text-slate-400 leading-normal">Запишите полученный код в конфигурацию системы.</p>
+                <p class="text-[10px] text-slate-400 leading-normal">Логин: <strong class="text-slate-600"><?php echo e($generatedLogin ?? 'admin'); ?></strong>. Запишите логин и код в <span class="font-mono">config/data/credentials.json</span>.</p>
             </div>
         <?php endif; ?>
         
