@@ -24,7 +24,12 @@ function handle_admin_post_actions(): void {
     elseif (isset($_POST['save_menu']))       { $res = handleSaveMenu(); }
     elseif (isset($_POST['save_page']))       { $res = handleSavePage(); }
     
+    // --- ДАШБОРД ---
+    elseif (isset($_POST['dashboard_save_widgets']))  { handleSaveDashboardWidgets(); exit; }
+    elseif (isset($_POST['dashboard_reset_widgets'])) { handleResetDashboardWidgets(); exit; }
+
     // --- УДАЛЕНИЕ И КЛОНИРОВАНИЕ ---
+    elseif (isset($_POST['bulk_pages_action'])) { handleBulkPagesAction(); exit; }
     elseif (isset($_POST['page_delete']))   { handleDeletePage(); exit; }
     elseif (isset($_POST['page_clone']))    { handleClonePage(); exit; }
     elseif (isset($_POST['page_set_home'])) { handleSetHomePage(); exit; }

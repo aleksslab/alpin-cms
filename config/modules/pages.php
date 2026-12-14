@@ -27,12 +27,44 @@ if (!empty($_GET['per_page']) && in_array((int)$_GET['per_page'], $allowedPerPag
 
 $currentPage = max(1, intval($_GET['page'] ?? 1));
 
-$paginated = getPagesListPaginated($currentPage, $perPage);
+// Фильтр по статусу и поиск по названию
+$allowedStatuses = ['draft', 'scheduled', 'published', 'archived'];
+$statusFilter = '';
+if (isset($_GET['status']) && is_string($_GET['status']) && in_array($_GET['status'], $allowedStatuses, true)) {
+    $statusFilter = $_GET['status'];
+}
+
+$searchQuery = (isset($_GET['q']) && is_string($_GET['q'])) ? trim($_GET['q']) : '';
+if (mb_strlen($searchQuery) > 100) {
+    $searchQuery = mb_substr($searchQuery, 0, 100);
+}
+
+$statusCounts = getPagesStatusCounts();
+
+$paginated = getPagesListPaginated($currentPage, $perPage, $statusFilter, $searchQuery);
 $pagesList = $paginated['pages'];
 $totalPages = $paginated['totalPages'];
 $totalPagesCount = $paginated['total'];
 $currentPage = $paginated['page'];
 $trashEnabled = isTrashEnabled();
+
+// Ссылка на список с сохранением фильтров
+$listUrl = function (array $overrides = []) use ($statusFilter, $searchQuery, $perPage): string {
+    $params = array_merge([
+        'tab'      => 'pages',
+        'status'   => $statusFilter,
+        'q'        => $searchQuery,
+        'per_page' => $perPage,
+    ], $overrides);
+
+    $params = array_filter($params, function ($value) {
+        return $value !== '' && $value !== null;
+    });
+
+    return 'index.php?' . http_build_query($params);
+};
+
+$isFiltered = ($statusFilter !== '' || $searchQuery !== '');
 ?>
 
 <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6">
@@ -56,19 +88,117 @@ $trashEnabled = isTrashEnabled();
 
 <?php echo renderFlash(); ?>
 
+<!-- ФИЛЬТРЫ, ПОИСК И МАССОВЫЕ ДЕЙСТВИЯ -->
+<div class="mb-5 space-y-3">
+    <form method="GET" action="index.php" class="flex flex-col sm:flex-row gap-2">
+        <input type="hidden" name="tab" value="pages">
+        <?php if ($statusFilter !== ''): ?>
+            <input type="hidden" name="status" value="<?php echo e($statusFilter); ?>">
+        <?php endif; ?>
+        <input type="hidden" name="per_page" value="<?php echo (int)$perPage; ?>">
+
+        <div class="relative flex-1">
+            <span class="icon-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></span>
+            <input type="search" name="q" value="<?php echo e($searchQuery); ?>"
+                   placeholder="Поиск по заголовку, slug или ID"
+                   class="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-[var(--primary-color)]">
+        </div>
+
+        <button type="submit"
+                class="px-5 py-2.5 bg-slate-800 text-white text-sm font-bold rounded-xl hover:bg-slate-700 transition-all cursor-pointer flex items-center justify-center gap-2">
+            <span class="icon-search text-sm"></span> Найти
+        </button>
+
+        <?php if ($isFiltered): ?>
+            <a href="<?php echo e($listUrl(['status' => '', 'q' => '', 'page' => 1])); ?>"
+               class="px-4 py-2.5 bg-white border border-slate-200 text-slate-600 text-sm font-bold rounded-xl hover:bg-slate-50 transition-all flex items-center justify-center gap-2">
+                <span class="icon-x text-sm"></span> Сбросить
+            </a>
+        <?php endif; ?>
+    </form>
+
+    <?php
+    $statusChips = [
+        ''          => ['label' => 'Все',            'count' => $statusCounts['all']],
+        'published' => ['label' => 'Опубликованы',   'count' => $statusCounts['published']],
+        'draft'     => ['label' => 'Черновики',      'count' => $statusCounts['draft']],
+        'scheduled' => ['label' => 'Запланированы',  'count' => $statusCounts['scheduled']],
+        'archived'  => ['label' => 'Сняты',          'count' => $statusCounts['archived']],
+    ];
+    ?>
+    <div class="flex flex-wrap items-center gap-1.5">
+        <?php foreach ($statusChips as $chipStatus => $chip): ?>
+            <?php $isActiveChip = ($statusFilter === $chipStatus); ?>
+            <a href="<?php echo e($listUrl(['status' => $chipStatus, 'page' => 1])); ?>"
+               class="px-3 py-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 <?php echo $isActiveChip
+                   ? 'bg-[var(--primary-color)] text-white border-[var(--primary-color)]'
+                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'; ?>">
+                <?php echo e($chip['label']); ?>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full <?php echo $isActiveChip ? 'bg-white/20' : 'bg-slate-100 text-slate-500'; ?>">
+                    <?php echo (int)$chip['count']; ?>
+                </span>
+            </a>
+        <?php endforeach; ?>
+    </div>
+</div>
+
+<!-- Форма массовых действий: чекбоксы в таблице связаны через form="bulk-pages-form" -->
+<form id="bulk-pages-form" method="POST" action="index.php?tab=pages">
+    <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
+    <input type="hidden" name="bulk_pages_action" value="1">
+    <input type="hidden" name="bulk_action" id="bulk-pages-action" value="">
+    <input type="hidden" name="redirect_status" value="<?php echo e($statusFilter); ?>">
+    <input type="hidden" name="redirect_q" value="<?php echo e($searchQuery); ?>">
+
+    <div id="bulk-pages-bar" class="hidden mb-4 flex flex-wrap items-center justify-between gap-3 p-3 bg-slate-800 text-white rounded-2xl shadow-lg">
+        <div class="text-sm">
+            Выбрано страниц: <strong id="bulk-pages-count">0</strong>
+            <span class="text-slate-400">(максимум 200 за раз)</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="window.bulkPagesSubmit('publish', false)"
+                    class="px-3 py-2 bg-emerald-500 text-white text-xs font-bold rounded-lg hover:bg-emerald-600 transition-all cursor-pointer flex items-center gap-1.5">
+                <span class="icon-circle-check text-sm"></span> Опубликовать
+            </button>
+            <button type="button" onclick="window.bulkPagesSubmit('unpublish', false)"
+                    class="px-3 py-2 bg-amber-500 text-white text-xs font-bold rounded-lg hover:bg-amber-600 transition-all cursor-pointer flex items-center gap-1.5">
+                <span class="icon-archive text-sm"></span> Снять с публикации
+            </button>
+            <button type="button" onclick="window.bulkPagesSubmit('trash', true)"
+                    class="px-3 py-2 bg-rose-500 text-white text-xs font-bold rounded-lg hover:bg-rose-600 transition-all cursor-pointer flex items-center gap-1.5">
+                <span class="icon-trash-2 text-sm"></span> <?php echo $trashEnabled ? 'В корзину' : 'Удалить'; ?>
+            </button>
+            <button type="button" onclick="window.bulkPagesClear()"
+                    class="px-3 py-2 bg-white/10 text-white text-xs font-bold rounded-lg hover:bg-white/20 transition-all cursor-pointer">
+                Снять выбор
+            </button>
+        </div>
+    </div>
+</form>
+
 <!-- ДЕСКТОПНАЯ ВЕРСИЯ: Таблица -->
 <div class="w-full desktop-only">
     <?php if (empty($pagesList)): ?>
         <div class="bg-white rounded-2xl border border-slate-100 p-12 text-center text-slate-400 shadow-sm">
             <span class="icon-file-text text-4xl block mb-4 text-slate-300"></span>
-            <p class="text-lg font-semibold text-slate-600">Страницы отсутствуют</p>
-            <p class="text-sm mt-2">Создайте первую страницу, нажав кнопку выше.</p>
+            <?php if ($isFiltered): ?>
+                <p class="text-lg font-semibold text-slate-600">Ничего не найдено</p>
+                <p class="text-sm mt-2">Измените запрос или <a href="<?php echo e($listUrl(['status' => '', 'q' => '', 'page' => 1])); ?>" class="text-[var(--primary-color)] font-semibold hover:underline">сбросьте фильтры</a>.</p>
+            <?php else: ?>
+                <p class="text-lg font-semibold text-slate-600">Страницы отсутствуют</p>
+                <p class="text-sm mt-2">Создайте первую страницу, нажав кнопку выше.</p>
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-slate-50">
+                        <th class="py-4 px-4 w-10">
+                            <input type="checkbox" id="js-pages-select-all"
+                                   class="w-4 h-4 rounded border-slate-300 text-[var(--primary-color)] focus:ring-[var(--primary-color)] cursor-pointer"
+                                   title="Выбрать все страницы на странице">
+                        </th>
                         <th class="py-4 px-4">ID</th>
                         <th class="py-4">Заголовок</th>
                         <th class="py-4">ЧПУ (Slug)</th>
@@ -84,6 +214,10 @@ $trashEnabled = isTrashEnabled();
                         $badge = getPageStatusBadge($page);
                         ?>
                         <tr class="hover:bg-slate-50 transition-colors group border-b border-slate-100">
+                            <td class="py-3 px-4">
+                                <input type="checkbox" form="bulk-pages-form" name="ids[]" value="<?php echo e($page['id']); ?>"
+                                       class="js-page-check w-4 h-4 rounded border-slate-300 text-[var(--primary-color)] focus:ring-[var(--primary-color)] cursor-pointer">
+                            </td>
                             <td class="py-3 px-4 font-mono text-xs text-slate-400"><?php echo e($page['id']); ?></td>
                             <td class="py-3 font-semibold text-slate-800">
                                 <?php if ($page['id'] !== getHomePageId()): ?>
@@ -147,8 +281,13 @@ $trashEnabled = isTrashEnabled();
     <?php if (empty($pagesList)): ?>
         <div class="bg-white rounded-2xl border border-slate-100 p-8 text-center text-slate-400 shadow-sm">
             <span class="icon-file-text text-3xl block mb-3 text-slate-300"></span>
-            <p class="text-sm font-semibold text-slate-600">Страницы отсутствуют</p>
-            <p class="text-xs mt-1">Создайте первую страницу.</p>
+            <?php if ($isFiltered): ?>
+                <p class="text-sm font-semibold text-slate-600">Ничего не найдено</p>
+                <p class="text-xs mt-1">Измените запрос или <a href="<?php echo e($listUrl(['status' => '', 'q' => '', 'page' => 1])); ?>" class="text-[var(--primary-color)] font-semibold hover:underline">сбросьте фильтры</a>.</p>
+            <?php else: ?>
+                <p class="text-sm font-semibold text-slate-600">Страницы отсутствуют</p>
+                <p class="text-xs mt-1">Создайте первую страницу.</p>
+            <?php endif; ?>
         </div>
     <?php else: ?>
         <?php foreach ($pagesList as $page): ?>
@@ -160,6 +299,8 @@ $trashEnabled = isTrashEnabled();
                 <div class="flex items-start justify-between border-b border-slate-100 pb-3 mb-3">
                     <div>
                         <div class="flex items-center gap-2">
+                            <input type="checkbox" form="bulk-pages-form" name="ids[]" value="<?php echo e($page['id']); ?>"
+                                   class="js-page-check w-4 h-4 rounded border-slate-300 text-[var(--primary-color)] focus:ring-[var(--primary-color)] cursor-pointer">
                             <?php if ($page['id'] !== getHomePageId()): ?>
                                 <span class="inline-flex items-center gap-1">
                                     <span class="text-base font-bold text-slate-800"><?php echo e($page['title']); ?></span>
@@ -226,30 +367,43 @@ $trashEnabled = isTrashEnabled();
         <!-- Левая часть: инфа + селект -->
         <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
             <span>
-                Показано <strong class="text-slate-700"><?php echo count($pagesList); ?></strong> 
+                Показано <strong class="text-slate-700"><?php echo count($pagesList); ?></strong>
                 из <strong class="text-slate-700"><?php echo $totalPagesCount; ?></strong>
+                <?php if ($isFiltered): ?>
+                    <span class="text-slate-400">(всего <?php echo (int)$statusCounts['all']; ?>)</span>
+                <?php endif; ?>
             </span>
-            
+
             <span class="text-slate-300">|</span>
-            
-            <label class="flex items-center gap-2 cursor-pointer">
-                <span>Показывать:</span>
-                <select onchange="window.location.href='?tab=pages&page=1&per_page=' + this.value" 
-                        class="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-[var(--primary-color)] cursor-pointer">
-                    <?php foreach ([10, 25, 50, 100, 200] as $opt): ?>
-                        <option value="<?php echo $opt; ?>" <?php echo $perPage === $opt ? 'selected' : ''; ?>>
-                            <?php echo $opt; ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
+
+            <form method="GET" action="index.php" class="flex items-center gap-2">
+                <input type="hidden" name="tab" value="pages">
+                <?php if ($statusFilter !== ''): ?>
+                    <input type="hidden" name="status" value="<?php echo e($statusFilter); ?>">
+                <?php endif; ?>
+                <?php if ($searchQuery !== ''): ?>
+                    <input type="hidden" name="q" value="<?php echo e($searchQuery); ?>">
+                <?php endif; ?>
+
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <span>Показывать:</span>
+                    <select name="per_page" onchange="this.form.submit()"
+                            class="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-[var(--primary-color)] cursor-pointer">
+                        <?php foreach ([10, 25, 50, 100, 200] as $opt): ?>
+                            <option value="<?php echo $opt; ?>" <?php echo $perPage === $opt ? 'selected' : ''; ?>>
+                                <?php echo $opt; ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </label>
+            </form>
         </div>
         
         <!-- Правая часть: навигация -->
         <?php if ($totalPages > 1): ?>
             <div class="flex items-center gap-1">
                 <?php if ($currentPage > 1): ?>
-                    <a href="?tab=pages&page=<?php echo $currentPage - 1; ?>&per_page=<?php echo $perPage; ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all">
+                    <a href="<?php echo e($listUrl(['page' => $currentPage - 1])); ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all">
                         <span class="icon-chevron-left text-sm"></span>
                     </a>
                 <?php endif; ?>
@@ -259,14 +413,14 @@ $trashEnabled = isTrashEnabled();
                 $end = min($totalPages, $currentPage + 2);
 
                 if ($start > 1): ?>
-                    <a href="?tab=pages&page=1&per_page=<?php echo $perPage; ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all text-xs font-bold">1</a>
+                    <a href="<?php echo e($listUrl(['page' => 1])); ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all text-xs font-bold">1</a>
                     <?php if ($start > 2): ?>
                         <span class="text-slate-300 text-xs px-1">…</span>
                     <?php endif; ?>
                 <?php endif; ?>
 
                 <?php for ($i = $start; $i <= $end; $i++): ?>
-                    <a href="?tab=pages&page=<?php echo $i; ?>&per_page=<?php echo $perPage; ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border <?php echo $i === $currentPage ? 'bg-[var(--primary-color)] text-white border-[var(--primary-color)]' : 'border-slate-200 text-slate-500 hover:bg-slate-50'; ?> transition-all text-xs font-bold">
+                    <a href="<?php echo e($listUrl(['page' => $i])); ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border <?php echo $i === $currentPage ? 'bg-[var(--primary-color)] text-white border-[var(--primary-color)]' : 'border-slate-200 text-slate-500 hover:bg-slate-50'; ?> transition-all text-xs font-bold">
                         <?php echo $i; ?>
                     </a>
                 <?php endfor; ?>
@@ -275,11 +429,11 @@ $trashEnabled = isTrashEnabled();
                     <?php if ($end < $totalPages - 1): ?>
                         <span class="text-slate-300 text-xs px-1">…</span>
                     <?php endif; ?>
-                    <a href="?tab=pages&page=<?php echo $totalPages; ?>&per_page=<?php echo $perPage; ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all text-xs font-bold"><?php echo $totalPages; ?></a>
+                    <a href="<?php echo e($listUrl(['page' => $totalPages])); ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all text-xs font-bold"><?php echo $totalPages; ?></a>
                 <?php endif; ?>
 
                 <?php if ($currentPage < $totalPages): ?>
-                    <a href="?tab=pages&page=<?php echo $currentPage + 1; ?>&per_page=<?php echo $perPage; ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all">
+                    <a href="<?php echo e($listUrl(['page' => $currentPage + 1])); ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:bg-slate-50 transition-all">
                         <span class="icon-chevron-right text-sm"></span>
                     </a>
                 <?php endif; ?>
@@ -288,6 +442,96 @@ $trashEnabled = isTrashEnabled();
         
     </div>
 <?php endif; ?>
+
+<script>
+(function () {
+    'use strict';
+
+    function pageChecks() {
+        return Array.prototype.slice.call(document.querySelectorAll('.js-page-check'));
+    }
+
+    function updateBulkBar() {
+        var checks = pageChecks();
+        var selected = checks.filter(function (checkbox) { return checkbox.checked; });
+        var bar = document.getElementById('bulk-pages-bar');
+        var count = document.getElementById('bulk-pages-count');
+        var master = document.getElementById('js-pages-select-all');
+
+        if (count) {
+            count.textContent = String(selected.length);
+        }
+
+        if (bar) {
+            bar.classList.toggle('hidden', selected.length === 0);
+        }
+
+        if (master) {
+            master.checked = checks.length > 0 && selected.length === checks.length;
+            master.indeterminate = selected.length > 0 && selected.length < checks.length;
+        }
+    }
+
+    document.addEventListener('change', function (event) {
+        var target = event.target;
+        if (!target) {
+            return;
+        }
+
+        if (target.id === 'js-pages-select-all') {
+            pageChecks().forEach(function (checkbox) {
+                checkbox.checked = target.checked;
+            });
+            updateBulkBar();
+            return;
+        }
+
+        if (target.classList && target.classList.contains('js-page-check')) {
+            updateBulkBar();
+        }
+    });
+
+    window.bulkPagesSubmit = function (action, askConfirm) {
+        var form = document.getElementById('bulk-pages-form');
+        var actionField = document.getElementById('bulk-pages-action');
+        if (!form || !actionField) {
+            return;
+        }
+
+        var selected = pageChecks().filter(function (checkbox) { return checkbox.checked; });
+        if (selected.length === 0) {
+            return;
+        }
+
+        var confirmText = <?php echo json_encode(
+            $trashEnabled
+                ? 'Переместить выбранные страницы в корзину?'
+                : 'Корзина отключена. Выбранные страницы будут удалены окончательно. Продолжить?',
+            JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+        ); ?>;
+
+        if (action === 'trash' && askConfirm && !window.confirm(confirmText)) {
+            return;
+        }
+
+        actionField.value = action;
+        form.submit();
+    };
+
+    window.bulkPagesClear = function () {
+        pageChecks().forEach(function (checkbox) {
+            checkbox.checked = false;
+        });
+        updateBulkBar();
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', updateBulkBar);
+    } else {
+        updateBulkBar();
+    }
+})();
+</script>
 
 <?php
 // Модалка корзины (в конце файла, чтобы модалка была вне основного контента)

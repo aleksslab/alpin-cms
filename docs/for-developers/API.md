@@ -413,13 +413,28 @@ $page = loadPage('about');
 
 ---
 
-### `getPagesListPaginated(int $page, int $perPage): array`
+### `getPagesListPaginated(int $page, int $perPage, string $status = '', string $search = ''): array`
 
-**С пагинацией**.
+**С пагинацией.** `$status` — фильтр по статусу (`draft`, `scheduled`,
+`published`, `archived`), пустая строка — все. `$search` — поиск по заголовку,
+slug и ID (до 100 символов). Фильтры применяются до пагинации.
 
 ```php
 $result = getPagesListPaginated(1, 25);
 // ['pages' => [...], 'total' => 100, 'page' => 1, 'totalPages' => 4]
+
+$result = getPagesListPaginated(1, 25, 'published', 'доставка');
+```
+
+---
+
+### `getPagesStatusCounts(): array`
+
+**Количество страниц по статусам** — для фильтра в списке страниц и дашборда.
+
+```php
+$counts = getPagesStatusCounts();
+// ['all' => 9, 'published' => 8, 'draft' => 1, 'scheduled' => 0, 'archived' => 0]
 ```
 
 ---
@@ -503,6 +518,7 @@ $result = getPagesListPaginated(1, 25);
 | `edit_page_scripts` | action | Скрипты редактора страницы (create и edit) | `$pageId`, `$isEdit` |
 | `site_preview_banner` | action | Баннер предпросмотра на фронте | `$isPreview` |
 | `site_before_route` | action | В `resolve_route()` после preview, до кастомных маршрутов и страниц | `$slug`, `$isPreview` |
+| `dashboard_widgets` | filter | Виджеты на вкладке «Дашборд» | `$items` |
 | `save_settings_data` | filter | Массив настроек перед сохранением (при полном сохранении — собранный из POST, при сохранении из плагина — текущий `settings.json`) | `$newSettings` |
 | `page_scheduling_enabled` | filter | Доступно ли планирование публикации. По умолчанию `false`: статус «По расписанию» и поля дат в редакторе не показываются | `$enabled` |
 | `trash_enabled` | filter | Доступна ли корзина. По умолчанию `false`: удаление окончательное, кнопки и модалки нет | `$enabled` |
@@ -556,6 +572,62 @@ if (isPageSchedulingEnabled()) {
 - `config/js/pages.js` — нет полей дат, подсветка статусов продолжает работать.
 
 `loadPage()` проверяет `unpublish_at` независимо от фильтра: это страховка фронта, а не часть планировщика.
+
+---
+
+## 🧩 Дашборд
+
+Дашборд — стартовая вкладка `dashboard`. Ядро даёт реестр виджетов, сетку,
+оболочку карточки и раскладку; плагин объявляет виджеты фильтром
+`dashboard_widgets`, а ядро рисует заголовок, иконку, размер и кнопку «убрать».
+
+### `dashboard_widgets` (filter)
+
+Фильтр получает пустой массив и возвращает `id => описание`:
+
+```php
+add_filter('dashboard_widgets', function (array $items): array {
+    $items['my_status'] = [
+        'title'       => 'Мой виджет',
+        'description' => 'Что показывает',
+        'icon'        => 'icon-box',
+        'size'        => 'small',          // small | medium | large
+        'group'       => 'Плагины',
+        'default'     => true,             // попасть в набор по умолчанию
+        'callback'    => 'my_widget_body', // или 'file' => __DIR__ . '/widget.php'
+    ];
+
+    return $items;
+});
+```
+
+- `id` — латиница, цифры, `_` и `-`, до 64 символов; ядровые `id` не перекрываются.
+- `callback` возвращает HTML **тела** карточки. Вместо него можно указать
+  `file`: файл подключается так же и получает `$dashboardWidget` с описанием.
+  Файл должен лежать внутри `PLUGINS_DIR`.
+- Ошибка или исключение в рендере не роняет страницу: карточка показывает
+  «Виджет недоступен», остальные продолжают работать.
+- `default => true` добавляет виджет в набор при первом запуске, пока нет
+  `config/data/dashboard.json`.
+- Внутри тела виджет экранирует свои данные сам; заголовки, иконки и размер
+  проверяет и экранирует ядро.
+
+### Раскладка
+
+`config/data/dashboard.json` хранит только `id` виджетов в нужном порядке.
+Файла нет — берётся набор по умолчанию. Неизвестный `id` (плагин выключен или
+удалён) не рисуется, но остаётся в файле: после включения плагина виджет
+вернётся на своё место.
+
+Функции ядра — в `config/core/dashboard.php`:
+
+| Функция | Назначение |
+|---------|-----------|
+| `dashboard_available_widgets()` | Ядровые и плагинные виджеты после фильтра |
+| `dashboard_get_layout()` | Текущий список `id` с учётом файла раскладки |
+| `dashboard_save_layout($ids)` | Сохраняет состав и порядок |
+| `dashboard_reset_layout()` | Удаляет файл — возврат к набору по умолчанию |
+| `dashboard_render_widget($widget)` | Оболочка карточки и тело виджета |
 
 ---
 
@@ -817,7 +889,43 @@ $res = handleSaveSettings();
 
 ### `handleDeletePage(): void`
 
-**Удаляет страницу**. **Редирект на список**.
+**Удаляет страницу**. **Редирект на список**. Использует `deletePageById()`.
+
+---
+
+### `deletePageById(string $pageId): array`
+
+**Удаляет страницу** — в корзину, если плагин корзины активен, иначе
+окончательно. Единый путь для одиночного и массового удаления: проверяет ID,
+защищает главную, вызывает `page_before_delete`, фильтр `trash_entity_result`,
+`page_deleted` и сбрасывает кеш.
+
+```php
+$result = deletePageById('about');
+// ['success' => true, 'error' => '', 'permanent' => false, 'title' => 'О нас']
+```
+
+---
+
+### `setPageStatusById(string $pageId, string $status): array`
+
+**Меняет статус страницы без редактирования контента.** Допустимые статусы:
+`published`, `archived`. При публикации обнуляется `publish_at`, при снятии —
+обе даты. Проходит те же хуки, что и обычное сохранение
+(`page_data_before_save`, `page_before_save`, `page_saved`) и сбрасывает кеш.
+
+```php
+$result = setPageStatusById('about', 'archived');
+// ['success' => true, 'error' => '']
+```
+
+---
+
+### `handleBulkPagesAction(): void`
+
+**Массовые действия со страницами**: `publish`, `unpublish`, `trash`. Принимает
+`ids[]` (до 200), логирует одну запись на операцию и возвращает к тем же
+фильтрам списка. Удаление идёт через `deletePageById()` — с корзиной и хуками.
 
 ---
 

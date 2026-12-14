@@ -100,6 +100,7 @@ function get_admin_tabs(): array {
     $systemTabs  = [];
 
     // Группа 1: Модули сайта
+    $modulesTabs[] = ['id' => 'dashboard', 'title' => 'Дашборд', 'icon' => 'icon-layout-dashboard', 'visible' => true];
     $modulesTabs[] = ['id' => 'config_vars', 'title' => 'Настройки сайта', 'icon' => 'icon-settings', 'visible' => true];
     $modulesTabs[] = ['id' => 'pages', 'title' => 'Страницы', 'icon' => 'icon-file-text', 'visible' => true];
     $modulesTabs[] = ['id' => 'modules', 'title' => 'Управление модулями', 'icon' => 'icon-box', 'visible' => true];

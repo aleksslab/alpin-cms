@@ -11,6 +11,9 @@ if (!function_exists('getSettingsData')) {
     require_once __DIR__ . '/functions.php';
 }
 
+// Реестр виджетов дашборда: нужен POST-обработчикам раскладки
+require_once __DIR__ . '/dashboard.php';
+
 // --- Контроллер контента и настроек ---
 /**
  * 1. ГЛОБАЛЬНЫЕ ФУНКЦИИ
@@ -1440,6 +1443,64 @@ function handleSetHomePage(): void {
 }
 
 /**
+ * Сохраняет раскладку дашборда: состав и порядок виджетов.
+ *
+ * Виджеты выключенных плагинов в POST не попадают — сохраняем их в конце,
+ * чтобы после включения плагина они вернулись на дашборд.
+ *
+ * @return void
+ */
+function handleSaveDashboardWidgets(): void {
+    $raw = $_POST['widgets'] ?? '';
+    $ids = is_string($raw) ? explode(',', $raw) : [];
+
+    $submitted = [];
+    foreach ($ids as $id) {
+        $id = trim($id);
+
+        if ($id !== ''
+            && preg_match('/^[a-z0-9_\-]{1,64}$/', $id)
+            && !in_array($id, $submitted, true)
+        ) {
+            $submitted[] = $id;
+        }
+    }
+
+    // Виджеты, которых нет среди доступных (плагин выключен), не теряем
+    $available = dashboard_available_widgets();
+    foreach (dashboard_get_layout() as $id) {
+        if (!isset($available[$id]) && !in_array($id, $submitted, true)) {
+            $submitted[] = $id;
+        }
+    }
+
+    if (dashboard_save_layout($submitted)) {
+        setFlash('Раскладка дашборда сохранена.');
+    } else {
+        setFlash('Не удалось сохранить раскладку дашборда.', 'error');
+    }
+
+    header('Location: index.php?tab=dashboard');
+    exit;
+}
+
+/**
+ * Сбрасывает раскладку дашборда к стандартной.
+ *
+ * @return void
+ */
+function handleResetDashboardWidgets(): void {
+    if (dashboard_reset_layout()) {
+        setFlash('Раскладка дашборда сброшена к стандартной.');
+    } else {
+        setFlash('Не удалось сбросить раскладку дашборда.', 'error');
+    }
+
+    header('Location: index.php?tab=dashboard');
+    exit;
+}
+
+/**
  * Клонирует страницу в черновик с новым ID.
  *
  * @return void
@@ -1586,31 +1647,28 @@ function deleteEntityPermanently(string $type, string $id, string $sourceDir): a
 /**
  * Удаляет страницу: в корзину, если плагин активен, иначе окончательно.
  *
- * @return void
+ * Вынесено из handleDeletePage(), чтобы массовое удаление использовало
+ * тот же путь с хуками, корзиной и сбросом кеша.
+ *
+ * @param string $pageId ID страницы
+ * @return array ['success' => bool, 'error' => string, 'permanent' => bool, 'title' => string]
  */
-function handleDeletePage(): void {
-    $pageId = $_POST['id'] ?? '';
-    if (empty($pageId)) {
-        setFlash('Ошибка: ID страницы не указан.', 'error');
-        header('Location: ?tab=pages');
-        exit;
+function deletePageById(string $pageId): array {
+    if (!isValidId($pageId)) {
+        return ['success' => false, 'error' => 'Невалидный ID страницы.', 'permanent' => false, 'title' => ''];
     }
-    
-    // Проверяем, что страница не является главной
-    $homeId = getHomePageId();
-    if ($pageId === $homeId) {
-        setFlash('Ошибка: нельзя удалить главную страницу.', 'error');
-        header('Location: ?tab=pages');
-        exit;
+
+    if ($pageId === getHomePageId()) {
+        return ['success' => false, 'error' => 'Нельзя удалить главную страницу.', 'permanent' => false, 'title' => ''];
     }
-    
+
     $page = loadPageById($pageId);
     if (!$page) {
-        setFlash('Ошибка: страница не найдена.', 'error');
-        header('Location: ?tab=pages');
-        exit;
+        return ['success' => false, 'error' => 'Страница не найдена.', 'permanent' => false, 'title' => ''];
     }
-    
+
+    $title = (string)($page['title'] ?? $pageId);
+
     // Хук «до удаления страницы» (для будущих плагинов)
     do_action('page_before_delete', $pageId);
 
@@ -1629,18 +1687,218 @@ function handleDeletePage(): void {
 
         // Плагины: страница удалена (в корзину или окончательно)
         do_action('page_deleted', $pageId);
+    }
 
-        if ($permanent) {
-            logAction('page_delete', 'Страница "' . $page['title'] . '" удалена окончательно (ID: ' . $pageId . ')', 'INFO');
-            setFlash('Страница "' . $page['title'] . '" удалена окончательно.');
+    return [
+        'success'   => (bool)$result['success'],
+        'error'     => (string)($result['error'] ?? ''),
+        'permanent' => $permanent,
+        'title'     => $title,
+    ];
+}
+
+/**
+ * Меняет статус страницы без редактирования контента.
+ *
+ * @param string $pageId ID страницы
+ * @param string $status 'published' | 'archived'
+ * @return array ['success' => bool, 'error' => string]
+ */
+function setPageStatusById(string $pageId, string $status): array {
+    $allowed = ['published', 'archived'];
+
+    if (!isValidId($pageId)) {
+        return ['success' => false, 'error' => 'Невалидный ID страницы.'];
+    }
+
+    if (!in_array($status, $allowed, true)) {
+        return ['success' => false, 'error' => 'Недопустимый статус.'];
+    }
+
+    $oldPage = loadPageById($pageId);
+    if (!$oldPage) {
+        return ['success' => false, 'error' => 'Страница не найдена.'];
+    }
+
+    $page = $oldPage;
+    $page['status'] = $status;
+
+    if ($status === 'published') {
+        $page['publish_at'] = null;
+    } else {
+        $page['publish_at'] = null;
+        $page['unpublish_at'] = null;
+    }
+
+    // Те же хуки, что и при обычном сохранении страницы.
+    $page = apply_filters('page_data_before_save', $page, $pageId, $oldPage);
+    do_action('page_before_save', $pageId, $page, $oldPage);
+
+    if (!savePageData($pageId, $page)) {
+        return ['success' => false, 'error' => 'Не удалось сохранить страницу.'];
+    }
+
+    clearPageCacheById($pageId);
+    do_action('page_saved', $pageId, $page, $oldPage);
+
+    return ['success' => true, 'error' => ''];
+}
+
+/**
+ * Массовые действия со страницами: публикация, снятие с публикации, удаление.
+ *
+ * @return void
+ */
+function handleBulkPagesAction(): void {
+    $action = (string)($_POST['bulk_action'] ?? '');
+    $allowedActions = ['publish', 'unpublish', 'trash'];
+
+    if (!in_array($action, $allowedActions, true)) {
+        setFlash('Неизвестное массовое действие.', 'error');
+        header('Location: ?tab=pages');
+        exit;
+    }
+
+    $rawIds = $_POST['ids'] ?? [];
+    if (!is_array($rawIds)) {
+        $rawIds = [];
+    }
+
+    $ids = [];
+    foreach ($rawIds as $rawId) {
+        if (!is_string($rawId)) {
+            continue;
+        }
+
+        $id = preg_replace('/[^a-zA-Z0-9_\-]/', '', $rawId);
+        if ($id !== '') {
+            $ids[$id] = $id;
+        }
+    }
+    $ids = array_values($ids);
+
+    if (empty($ids)) {
+        setFlash('Не выбрано ни одной страницы.', 'error');
+        header('Location: ?tab=pages');
+        exit;
+    }
+
+    if (count($ids) > 200) {
+        setFlash('За один раз можно обработать не более 200 страниц.', 'error');
+        header('Location: ?tab=pages');
+        exit;
+    }
+
+    $done = 0;
+    $skipped = [];
+    $failed = [];
+    $permanent = null;
+
+    foreach ($ids as $id) {
+        if ($action === 'trash') {
+            $result = deletePageById($id);
+            if ($result['success']) {
+                if ($permanent === null) {
+                    $permanent = $result['permanent'];
+                }
+            } elseif ($id === getHomePageId()) {
+                $skipped[] = 'главная страница';
+            } else {
+                $failed[] = ($result['title'] !== '' ? $result['title'] : $id) . ': ' . $result['error'];
+            }
         } else {
-            logAction('page_trash', 'Страница "' . $page['title'] . '" перемещена в корзину (ID: ' . $pageId . ')', 'INFO');
-            setFlash('Страница "' . $page['title'] . '" перемещена в корзину.');
+            $status = ($action === 'publish') ? 'published' : 'archived';
+            $result = setPageStatusById($id, $status);
+
+            if ($result['success']) {
+                $done++;
+            } else {
+                $failed[] = $id . ': ' . $result['error'];
+            }
+        }
+
+        if ($action === 'trash' && $result['success']) {
+            $done++;
+        }
+    }
+
+    // Одно действие на всю операцию, без простыни ID
+    if ($action === 'publish') {
+        $logLabel = 'Массовая публикация страниц';
+        $message = 'Опубликовано страниц: ' . $done . '.';
+        $logAction = 'page_save';
+    } elseif ($action === 'unpublish') {
+        $logLabel = 'Массовое снятие страниц с публикации';
+        $message = 'Снято с публикации страниц: ' . $done . '.';
+        $logAction = 'page_save';
+    } else {
+        $isPermanent = ($permanent === true);
+        $logLabel = $isPermanent ? 'Массовое удаление страниц' : 'Массовое перемещение страниц в корзину';
+        $message = $isPermanent
+            ? 'Удалено страниц: ' . $done . '.'
+            : 'Перемещено в корзину страниц: ' . $done . '.';
+        $logAction = $isPermanent ? 'page_delete' : 'page_trash';
+    }
+
+    if (!empty($skipped)) {
+        $message .= ' Пропущено: ' . implode(', ', $skipped) . '.';
+    }
+
+    if (!empty($failed)) {
+        $message .= ' Не удалось: ' . implode('; ', array_slice($failed, 0, 5)) . '.';
+        if (count($failed) > 5) {
+            $message .= ' Ещё ошибок: ' . (count($failed) - 5) . '.';
+        }
+    }
+
+    logAction($logAction, $logLabel . ': ' . $done . ' из ' . count($ids), $done > 0 ? 'INFO' : 'ERROR');
+    setFlash($message, $done > 0 ? '' : 'error');
+
+    // Возвращаемся к тем же фильтрам списка
+    $redirectParams = ['tab' => 'pages'];
+
+    $redirectStatus = (string)($_POST['redirect_status'] ?? '');
+    if (in_array($redirectStatus, ['draft', 'scheduled', 'published', 'archived'], true)) {
+        $redirectParams['status'] = $redirectStatus;
+    }
+
+    $redirectQuery = trim((string)($_POST['redirect_q'] ?? ''));
+    if ($redirectQuery !== '') {
+        $redirectParams['q'] = mb_substr($redirectQuery, 0, 100);
+    }
+
+    header('Location: index.php?' . http_build_query($redirectParams));
+    exit;
+}
+
+/**
+ * Удаляет страницу: в корзину, если плагин активен, иначе окончательно.
+ *
+ * @return void
+ */
+function handleDeletePage(): void {
+    $pageId = $_POST['id'] ?? '';
+
+    if (empty($pageId) || !is_string($pageId)) {
+        setFlash('Ошибка: ID страницы не указан.', 'error');
+        header('Location: ?tab=pages');
+        exit;
+    }
+
+    $result = deletePageById($pageId);
+
+    if ($result['success']) {
+        if ($result['permanent']) {
+            logAction('page_delete', 'Страница "' . $result['title'] . '" удалена окончательно (ID: ' . $pageId . ')', 'INFO');
+            setFlash('Страница "' . $result['title'] . '" удалена окончательно.');
+        } else {
+            logAction('page_trash', 'Страница "' . $result['title'] . '" перемещена в корзину (ID: ' . $pageId . ')', 'INFO');
+            setFlash('Страница "' . $result['title'] . '" перемещена в корзину.');
         }
     } else {
-        $action = $permanent ? 'page_delete' : 'page_trash';
-        $verb   = $permanent ? 'удаления' : 'перемещения в корзину';
-        logAction($action, 'Ошибка ' . $verb . ' "' . $page['title'] . '" (ID: ' . $pageId . '): ' . $result['error'], 'ERROR');
+        $action = $result['permanent'] ? 'page_delete' : 'page_trash';
+        $verb   = $result['permanent'] ? 'удаления' : 'перемещения в корзину';
+        logAction($action, 'Ошибка ' . $verb . ' "' . $result['title'] . '" (ID: ' . $pageId . '): ' . $result['error'], 'ERROR');
         setFlash('Ошибка: ' . $result['error'], 'error');
     }
 

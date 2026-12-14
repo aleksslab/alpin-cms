@@ -511,43 +511,91 @@ function getPagesList(): array {
 /**
  * Возвращает список страниц с пагинацией.
  *
- * @param int $page Номер страницы (начиная с 1)
- * @param int $perPage Количество на страницу
+ * @param int    $page      Номер страницы (начиная с 1)
+ * @param int    $perPage   Количество на страницу
+ * @param string $status    Фильтр по статусу: draft, scheduled, published, archived
+ * @param string $search    Поиск по заголовку, slug и ID
  * @return array ['pages' => [...], 'total' => int, 'page' => int, 'totalPages' => int]
  */
-function getPagesListPaginated(int $page = 1, int $perPage = 25): array {
+function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status = '', string $search = ''): array {
     $pagesDir = DATA_DIR . 'pages/';
     if (!is_dir($pagesDir)) {
         return ['pages' => [], 'total' => 0, 'page' => 1, 'totalPages' => 0];
     }
 
+    $allowedStatuses = ['draft', 'scheduled', 'published', 'archived'];
+    $status = in_array($status, $allowedStatuses, true) ? $status : '';
+
+    $search = trim($search);
+    if (mb_strlen($search) > 100) {
+        $search = mb_substr($search, 0, 100);
+    }
+    $searchLower = ($search !== '') ? mb_strtolower($search) : '';
+
     $files = glob($pagesDir . '*.json');
-    $total = count($files);
+    if (!is_array($files)) {
+        $files = [];
+    }
+
+    // Читаем все страницы: фильтр по статусу и поиску должен работать
+    // до пагинации, иначе счётчики и страницы разъедутся.
+    $filtered = [];
+    foreach ($files as $file) {
+        $pageData = _jsonToArray($file);
+        if (empty($pageData['id'])) {
+            continue;
+        }
+
+        $pageStatus = (string)($pageData['status'] ?? 'draft');
+        if ($status !== '' && $pageStatus !== $status) {
+            continue;
+        }
+
+        if ($searchLower !== '') {
+            $haystack = mb_strtolower(
+                (string)($pageData['title'] ?? '') . ' '
+                . (string)($pageData['slug'] ?? '') . ' '
+                . (string)$pageData['id']
+            );
+
+            if (mb_strpos($haystack, $searchLower) === false) {
+                continue;
+            }
+        }
+
+        $filtered[] = [
+            'file'  => $file,
+            'mtime' => (int)@filemtime($file),
+            'data'  => $pageData,
+        ];
+    }
+
+    $total = count($filtered);
 
     // Сортировка: сначала по дате изменения (свежие сверху)
-    usort($files, function($a, $b) {
-        return filemtime($b) - filemtime($a);
+    usort($filtered, function($a, $b) {
+        if ($a['mtime'] === $b['mtime']) {
+            return 0;
+        }
+        return ($b['mtime'] < $a['mtime']) ? -1 : 1;
     });
 
     // Пагинация
+    $perPage = max(1, $perPage);
     $totalPages = max(1, (int)ceil($total / $perPage));
     $page = max(1, min($page, $totalPages));
     $offset = ($page - 1) * $perPage;
 
-    $slice = array_slice($files, $offset, $perPage);
-
     $pages = [];
-    foreach ($slice as $file) {
-        $page_data = _jsonToArray($file);
-        if (!empty($page_data['id'])) {
-            $pages[] = [
-                'id' => $page_data['id'],
-                'title' => $page_data['title'] ?? $page_data['id'],
-                'slug' => $page_data['slug'] ?? $page_data['id'],
-                'template' => $page_data['template'] ?? 'full-width',
-                'status' => $page_data['status'] ?? 'draft',
-            ];
-        }
+    foreach (array_slice($filtered, $offset, $perPage) as $item) {
+        $pageData = $item['data'];
+        $pages[] = [
+            'id' => $pageData['id'],
+            'title' => $pageData['title'] ?? $pageData['id'],
+            'slug' => $pageData['slug'] ?? $pageData['id'],
+            'template' => $pageData['template'] ?? 'full-width',
+            'status' => $pageData['status'] ?? 'draft',
+        ];
     }
 
     return [
@@ -556,6 +604,48 @@ function getPagesListPaginated(int $page = 1, int $perPage = 25): array {
         'page' => $page,
         'totalPages' => $totalPages,
     ];
+}
+
+/**
+ * Считает страницы по статусам для фильтра в списке.
+ *
+ * @return array ['all' => int, 'published' => int, 'draft' => int, 'scheduled' => int, 'archived' => int]
+ */
+function getPagesStatusCounts(): array {
+    $counts = [
+        'all'       => 0,
+        'published' => 0,
+        'draft'     => 0,
+        'scheduled' => 0,
+        'archived'  => 0,
+    ];
+
+    $pagesDir = DATA_DIR . 'pages/';
+    if (!is_dir($pagesDir)) {
+        return $counts;
+    }
+
+    $files = glob($pagesDir . '*.json');
+    if (!is_array($files)) {
+        return $counts;
+    }
+
+    foreach ($files as $file) {
+        $pageData = _jsonToArray($file);
+        if (empty($pageData['id'])) {
+            continue;
+        }
+
+        $status = (string)($pageData['status'] ?? 'draft');
+        if (!isset($counts[$status])) {
+            $status = 'draft';
+        }
+
+        $counts['all']++;
+        $counts[$status]++;
+    }
+
+    return $counts;
 }
 
 /**

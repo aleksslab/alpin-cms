@@ -426,6 +426,44 @@ add_filter('page_title', function($title, $page) {
 | `page_scheduling_enabled` | Включает планирование публикации: статус «По расписанию» и поля дат в редакторе. По умолчанию `false` | `$enabled` |
 | `trash_enabled` | Включает корзину для страниц и меню. По умолчанию `false` | `$enabled` |
 | `preview_enabled` | Включает предпросмотр: `?preview=`, блок в редакторе и кнопку конструктора. По умолчанию `false` | `$enabled` |
+| `dashboard_widgets` | Виджеты на вкладке «Дашборд». Плагин возвращает `id => ['title', 'description', 'icon', 'size', 'group', 'default', 'callback' или 'file']` | `$items` |
+
+### Виджеты дашборда
+
+Плагин объявляет виджеты фильтром `dashboard_widgets`; ядро рисует оболочку
+карточки — заголовок, иконку, размер и кнопку «убрать». Колбэк возвращает
+только тело:
+
+```php
+function my_plugin_dashboard_body(): string {
+    return '<div class="text-2xl font-black">42</div>';
+}
+
+add_filter('dashboard_widgets', function (array $items): array {
+    $items['my_plugin_status'] = [
+        'title'       => 'Мой виджет',
+        'description' => 'Короткое описание для списка',
+        'icon'        => 'icon-box',
+        'size'        => 'small',          // small | medium | large
+        'group'       => 'Плагины',
+        'default'     => true,             // в набор по умолчанию
+        'callback'    => 'my_plugin_dashboard_body',
+    ];
+
+    return $items;
+});
+```
+
+- Вместо `callback` можно указать `'file' => __DIR__ . '/widget.php'`; файл
+  подключается в области видимости функции рендера и получает
+  `$dashboardWidget`.
+- `id` — латиница, цифры, `_` и `-`, до 64 символов.
+- Ошибка в рендере не роняет дашборд: карточка показывает «Виджет недоступен».
+- Данные виджета только читаются: никаких записей и сброса кеша на GET.
+- Состав и порядок хранятся в `config/data/dashboard.json`; выключенный плагин
+  не регистрирует виджеты, но его `id` остаются в файле и возвращаются после
+  включения.
+- Виджет требует ядра 2.7.0+ — укажите `"min_core": "2.7.0"` в `plugin.json`.
 
 ### Свой модуль из плагина
 

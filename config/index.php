@@ -156,7 +156,7 @@ if ($isAuth) {
         handle_admin_post_actions();
     }
 
-    $currentTab = $_GET['tab'] ?? 'config_vars';
+    $currentTab = $_GET['tab'] ?? 'dashboard';
     $activeBrandIdx = intval($_GET['brand'] ?? 0);
 }
 ?>
@@ -199,7 +199,7 @@ if ($isAuth) {
             // Валидация текущей вкладки
             $allowedModules = array_column($allTabs, 'id');
             if (!in_array($currentTab, $allowedModules)) {
-                $currentTab = 'config_vars';
+                $currentTab = 'dashboard';
             }
         ?>
 

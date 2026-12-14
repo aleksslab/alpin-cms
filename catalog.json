@@ -1,6 +1,6 @@
 {
     "core": {
-        "version": "2.6.1",
+        "version": "2.7.0",
         "download_url": "https:\/\/github.com\/AlekSSLab\/alpin-cms\/releases\/latest"
     },
     "extensions": {
@@ -338,10 +338,10 @@
         "history": {
             "type": "plugin",
             "name": "История изменений",
-            "description": "Снапшоты версий страниц, откат только контента, лимит версий и автоочистка при удалении страницы.",
-            "version": "1.0.2",
-            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_history.zip",
-            "sha256": "40a36e31b55a6bd571c6560aee5f518b8d3c002d355308ed097e7162e6cd1b17"
+            "description": "Снапшоты версий страниц, сравнение и откат контента, лимит версий и автоочистка при удалении страницы.",
+            "version": "1.1.0",
+            "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_history-1.1.0.zip",
+            "sha256": "1e967a13269b1c1b32211a82f62c8641ab884164258e0f4580da2075a7dfae6b"
         },
         "leads": {
             "type": "plugin",
