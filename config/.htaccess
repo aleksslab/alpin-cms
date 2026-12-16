@@ -11,6 +11,12 @@ Options -Indexes
     IndexIgnore *
 </IfModule>
 
+# 2a. Панель открывается по адресу /config/ — без DirectoryIndex Apache
+#     ищет только index.html и отдаёт 404 вместо формы входа.
+<IfModule mod_dir.c>
+    DirectoryIndex index.php
+</IfModule>
+
 # 3. Кеш админских ресурсов — 1 час вместо года из корневого .htaccess.
 #    Часть файлов (ace.js, модульные style.css/script.js) подключается без ?v=,
 #    поэтому годовой immutable отдавал бы старые версии после обновления CMS.

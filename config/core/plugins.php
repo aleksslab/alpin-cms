@@ -722,7 +722,9 @@ function refresh_updates_cache(string $catalogUrl, ?string &$error = null) {
             'update_available' => version_compare($latestCore, $currentCoreVersion, '>'),
             'current' => $currentCoreVersion,
             'latest' => $latestCore,
-            'url' => $catalog['core']['download_url'] ?? '#'
+            'url' => $catalog['core']['download_url'] ?? '#',
+            // Source-ZIP тега — для мастера обновления в плагине `updates`.
+            'archive_url' => $catalog['core']['archive_url'] ?? ''
         ];
     }
     

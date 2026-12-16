@@ -18,11 +18,13 @@
 /config/data/*.json
 /config/data/*.lock
 /config/data/.pepper
+/config/data/.updating
 !/config/data/modules.json
 !/config/data/templates.json
 
 # === Бэкапы ===
 /config/backups/*.zip
+/config/backups/update/
 
 # === Кеш ===
 /cache/pages/*.html

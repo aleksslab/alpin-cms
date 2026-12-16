@@ -228,7 +228,7 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                                 <?php else: ?>
                                     <span class="inline-flex items-center gap-1">
                                         <?php echo e($page['title']); ?>
-                                        <span class="text-amber-500 icon-star text-sm" title="Главная страница"></span>
+                                        <button type="submit" form="page-actions-<?php echo e($page['id']); ?>" name="page_unset_home" value="1" class="icon-star text-amber-500 text-sm hover:text-rose-500 transition-colors cursor-pointer" title="Снять с главной" onclick="return confirm('Снять страницу &quot;<?php echo e($page['title']); ?>&quot; с главной? Адрес / покажет заглушку')"></button>
                                     </span>
                                 <?php endif; ?>
                             </td>
@@ -309,7 +309,7 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                             <?php else: ?>
                                 <span class="inline-flex items-center gap-1">
                                     <span class="text-base font-bold text-slate-800"><?php echo e($page['title']); ?></span>
-                                    <span class="text-amber-500 icon-star text-sm" title="Главная страница"></span>
+                                    <button type="submit" form="page-actions-mobile-<?php echo e($page['id']); ?>" name="page_unset_home" value="1" class="icon-star text-amber-500 text-sm hover:text-rose-500 transition-colors cursor-pointer" title="Снять с главной" onclick="return confirm('Снять страницу &quot;<?php echo e($page['title']); ?>&quot; с главной? Адрес / покажет заглушку')"></button>
                                 </span>
                             <?php endif; ?>
                         </div>

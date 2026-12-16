@@ -150,13 +150,17 @@ function resolve_route(): array {
             $is404 = true;
             $cacheAllowed = false;
         } else {
-            // Заглушка для главной
+            // Заглушка для главной: главной страницы ещё нет (свежая установка
+            // или её удалили). Файл страницы не создаём: шаблон показывает
+            // статическое сообщение по флагу `stub`. Заглушку не индексируем.
             $page = [
                 'id' => 'home',
                 'title' => 'Главная',
                 'template' => 'full-width',
                 'status' => 'published',
-                'zones' => ['main' => ['rows' => []]]
+                'meta' => ['noindex' => true],
+                'stub' => true,
+                'rows' => [],
             ];
             $isNewPage = true;
             $template = loadTemplate('full-width');

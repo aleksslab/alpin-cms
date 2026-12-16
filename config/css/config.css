@@ -556,8 +556,7 @@ input[type="checkbox"]:disabled {
     min-height: 100vh;
     padding: 24px;
 }
-.login-page-wrapper #login-box,
-.login-page-wrapper #generator-box {
+.login-page-wrapper #login-box {
     width: 100%;
     max-width: 600px;
 }

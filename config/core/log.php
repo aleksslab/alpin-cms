@@ -86,6 +86,7 @@ function _register_core_log_actions(): void {
             'page_delete'       => 'Окончательное удаление страницы',
             'page_clone'        => 'Клонирование страницы',
             'page_set_home'     => 'Назначение главной страницы',
+            'page_unset_home'   => 'Снятие пометки главной',
         ]],
         'Меню' => ['icon' => 'menu', 'actions' => [
             'menu_save'         => 'Сохранение меню',

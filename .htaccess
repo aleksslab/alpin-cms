@@ -2,6 +2,10 @@
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
+    # Панель управления: /config и /config/ открывают index.php.
+    # Без этого Apache без DirectoryIndex отдаёт 404 на «голый» адрес.
+    RewriteRule ^config/?$ /config/index.php [R=301,L]
+
     # Если запрашиваемый файл или папка существуют — не перенаправляем
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d

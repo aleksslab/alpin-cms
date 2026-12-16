@@ -20,6 +20,16 @@ if ($isEdit) {
 
 $token = $_SESSION['csrf_token'] ?? '';
 
+// Флаг «главная» живёт только в форме: кнопка баннера переключает hidden
+// `home_action`, а применяется он при сохранении. Не сохранили — ничего
+// не изменилось. Автоматически главную не назначаем: она может быть не нужна.
+$homePageId = getHomePageId();
+$homeExists = $homePageId !== '' && file_exists(DATA_DIR . 'pages/' . $homePageId . '.json');
+// Баннер только пока главной нет: на создании и на опубликованной странице.
+// У черновика баннера нет, иначе он может «случайно» стать главной.
+$offerHome = !$homeExists
+    && (!$isEdit || (($editPage['status'] ?? '') === 'published'));
+
 $pageTitle = $isEdit ? ($editPage['title'] ?? '') : ($_POST['title'] ?? '');
 $pageSlug = $isEdit ? ($editPage['slug'] ?? '') : ($_POST['slug'] ?? '');
 $pageStatus = $isEdit ? ($editPage['status'] ?? 'draft') : ($_POST['status'] ?? 'draft');
@@ -82,6 +92,20 @@ $formActionUrl = '?tab=pages&action=' . $formAction . ($isEdit ? '&id=' . $pageI
         <input type="hidden" name="page_id" value="<?php echo e($pageId); ?>">
     <?php endif; ?>
     <input type="hidden" name="rows_json" id="rows-json-input" value='<?php echo htmlspecialchars(json_encode($rows, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>'>
+    <input type="hidden" name="home_action" id="home-action-input" value="">
+
+    <?php if ($offerHome): ?>
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4 justify-between bg-emerald-50 border border-emerald-100 rounded-2xl px-5 py-4">
+            <div>
+                <p id="home-flag-title" class="text-sm font-semibold text-emerald-800">Главная страница не выбрана</p>
+                <p id="home-flag-hint" class="text-xs text-emerald-700/80 mt-0.5">Нажмите «Сделать главной» и сохраните страницу — она откроется по адресу /.</p>
+            </div>
+            <button type="button" id="home-flag-btn" data-mode="set"
+                    class="shrink-0 px-4 py-2 rounded-xl font-bold transition bg-[var(--primary-color)] text-white hover:bg-[var(--primary-dark)]">
+                Сделать главной
+            </button>
+        </div>
+    <?php endif; ?>
     
     <!-- ===== АККОРДЕОН ===== -->
     <div id="page-sections" class="space-y-3">
@@ -252,6 +276,52 @@ $formActionUrl = '?tab=pages&action=' . $formAction . ($isEdit ? '&id=' . $pageI
     </div>
 </form>
 <!-- ===== КОНЕЦ ФОРМЫ ===== -->
+
+<?php if ($offerHome): ?>
+<script>
+/**
+ * Кнопка баннера «главная» только переключает флаг формы.
+ * Само назначение применяется при сохранении страницы.
+ */
+(function () {
+    'use strict';
+    var btn = document.getElementById('home-flag-btn');
+    var input = document.getElementById('home-action-input');
+    var titleEl = document.getElementById('home-flag-title');
+    var hintEl = document.getElementById('home-flag-hint');
+    if (!btn || !input || !titleEl || !hintEl) {
+        return;
+    }
+
+    var active = false;
+    var baseTitle = titleEl.textContent;
+    var baseHint = hintEl.textContent;
+    var offLabel = btn.textContent.trim();
+
+    btn.addEventListener('click', function () {
+        active = !active;
+        input.value = active ? 'set' : '';
+
+        // Главной может быть только опубликованная страница: при включении
+        // флага переключаем статус на «Опубликована» (это видно в форме).
+        if (active) {
+            var published = document.querySelector('input[name="status"][value="published"]');
+            if (published && !published.checked) {
+                published.click();
+            }
+        }
+
+        titleEl.textContent = active ? 'Будет назначена главной' : baseTitle;
+        hintEl.textContent = active
+            ? 'Сохраните страницу, чтобы назначить её главной. Повторное нажатие отменит.'
+            : baseHint;
+        btn.textContent = active ? 'Отменить' : offLabel;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-slate-300', active);
+    });
+})();
+</script>
+<?php endif; ?>
 
 <!-- ===== МОДАЛКИ (ВНЕ ФОРМЫ) ===== -->
 <?php 

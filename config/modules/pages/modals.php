@@ -51,7 +51,7 @@ $token = $_SESSION['csrf_token'] ?? '';
 
 <!-- Модалка настроек модуля -->
 <div id="module-settings-modal" class="modal-backdrop-fixed !z-9995">
-    <div class="modal-content-card" style="max-width: 700px; max-height: 90vh;">
+    <div class="modal-content-card" style="max-width: 700px;">
         <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 flex-shrink-0">
             <h3 class="text-base font-bold text-slate-800">
                 Настройки модуля «<span id="settings-module-name"></span>»
@@ -60,9 +60,9 @@ $token = $_SESSION['csrf_token'] ?? '';
                 <span class="icon-x text-xl"></span>
             </button>
         </div>
-        <form id="module-settings-form" method="POST" action="#" class="space-y-4">
+        <form id="module-settings-form" method="POST" action="#" class="flex flex-col flex-1 min-h-0">
             <input type="hidden" name="csrf_token" value="<?php echo $token; ?>">
-            <div class="p-4 overflow-y-auto" id="module-settings-content" style="max-height: calc(90vh - 180px);">
+            <div class="p-4 overflow-y-auto flex-1 min-h-0" id="module-settings-content">
                 <div class="text-center py-8 text-slate-400">
                     <span class="icon-refresh-cw animate-spin inline-block mr-2"></span> 
                     Загрузка настроек...

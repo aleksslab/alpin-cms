@@ -53,6 +53,31 @@ function clearDataCache(string $fileName): void {
 }
 
 /**
+ * Идёт ли обновление ядра (мастер обновления).
+ *
+ * Мастер (плагин `updates`) держит `config/data/.updating`, пока заменяет
+ * файлы. На это время фронт отвечает 503: иначе запрос может выполниться
+ * на полуобновлённом коде. Файл старше 30 минут считается брошенным —
+ * процесс мог умереть, и сайт не должен стоять вечно.
+ *
+ * @return bool true, если обновление идёт прямо сейчас
+ */
+function isCoreUpdateInProgress(): bool {
+    $path = APP_ROOT . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . '.updating';
+
+    if (!is_file($path)) {
+        return false;
+    }
+
+    $mtime = @filemtime($path);
+    if ($mtime === false || (time() - $mtime) > 1800) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
  * Форматирует номер телефона в единый читаемый вид
  *
  * @param string $phone Сырой номер телефона (может содержать любые символы)
@@ -395,6 +420,59 @@ function getTemplateData(): array {
         return ['templates' => []];
     }
     return json_decode(file_get_contents($path), true) ?? ['templates' => []];
+}
+
+/**
+ * Добавляет в `config/data/templates.json` раскладки из новой версии ядра.
+ *
+ * Файл редактируемый: пользователь мог переписать названия, зоны или добавить
+ * свои раскладки. Поэтому существующие записи и порядок не трогаем — только
+ * дописываем в конец те `id`, которых ещё нет. Изменения самих раскладок ядра
+ * на уже правленый файл не применяются: это осознанный компромисс, иначе при
+ * обновлении пропали бы пользовательские правки.
+ *
+ * @param array $coreTemplates Список раскладок из архива обновления (поле `templates`)
+ * @return array Актуальные данные шаблонов
+ */
+function syncTemplatesData(array $coreTemplates = []): array {
+    $path = APP_ROOT . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'data' . DIRECTORY_SEPARATOR . 'templates.json';
+    $data = getTemplateData();
+    $existing = is_array($data['templates'] ?? null) ? $data['templates'] : [];
+
+    $knownIds = [];
+    foreach ($existing as $template) {
+        if (is_array($template) && !empty($template['id'])) {
+            $knownIds[(string)$template['id']] = true;
+        }
+    }
+
+    $changed = false;
+
+    foreach ($coreTemplates as $template) {
+        if (!is_array($template)) {
+            continue;
+        }
+
+        $id = (string)($template['id'] ?? '');
+        if ($id === '' || isset($knownIds[$id])) {
+            continue;
+        }
+
+        $existing[] = $template;
+        $knownIds[$id] = true;
+        $changed = true;
+    }
+
+    $data['templates'] = $existing;
+
+    if ($changed) {
+        $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        if ($json !== false) {
+            safeFileWrite($path, $json . "\n");
+        }
+    }
+
+    return $data;
 }
 
 /**

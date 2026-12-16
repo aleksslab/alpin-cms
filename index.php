@@ -1,6 +1,25 @@
 <?php
 require_once 'config/core/functions.php';
 require_once 'config/config.php';
+
+// Мастер обновления ядра заменяет файлы: на это время фронт отдаёт 503,
+// чтобы не выполнить полуобновлённый код. Админка и крон-эндпоинт живы.
+if (function_exists('isCoreUpdateInProgress') && isCoreUpdateInProgress()) {
+    http_response_code(503);
+    header('Retry-After: 30');
+    header('Cache-Control: no-store');
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<title>Обновление системы</title></head>'
+        . '<body style="font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;background:#f8fafc;color:#334155">'
+        . '<div style="text-align:center;padding:24px">'
+        . '<h1 style="font-size:20px;margin:0 0 8px">Идёт обновление системы</h1>'
+        . '<p style="margin:0;color:#64748b">Сайт вернётся через минуту.</p>'
+        . '</div></body></html>';
+    exit;
+}
+
 // Загружаем активные плагины
 if (function_exists('loadActivePlugins')) {
     loadActivePlugins();
@@ -250,7 +269,7 @@ $twitterImage = !empty(TWITTER_IMAGE) ? absoluteUrl(TWITTER_IMAGE) : $ogImage;
     <?php do_action('render_head_end'); ?>
 
 </head>
-<body>
+<body class="flex min-h-screen flex-col">
     <?php do_action('site_preview_banner', $isPreview); ?>
     
     <?php 

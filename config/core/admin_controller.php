@@ -1317,7 +1317,28 @@ function handleSavePage(): array {
         
         $msg = 'Страница "' . $title . '" успешно ' . ($action === 'create' ? 'создана' : 'обновлена');
         logAction('page_save', $msg . ' (ID: ' . $id . ')', 'INFO');
-        setFlash($msg . '!');
+
+        // Кнопки баннера на странице редактирования: форма уже сохранена,
+        // теперь меняем главную — без потери несохранённых правок.
+        // Действие лежит в hidden `home_action`: pages.js при пустом slug
+        // вызывает form.submit(), и name кнопки при этом теряется.
+        $homeAction = (string)($_POST['home_action'] ?? '');
+        if ($homeAction === 'set' || $homeAction === 'unset') {
+            // Главной может быть только опубликованная страница: сохранение
+            // не роняем, а подсказываем, что сделать.
+            if ($homeAction === 'set' && $status !== 'published') {
+                setFlash($msg . '! Главной можно сделать только опубликованную страницу.');
+            } else {
+                $_POST['id'] = $id;
+                if ($homeAction === 'set') {
+                    handleSetHomePage();
+                } else {
+                    handleUnsetHomePage();
+                }
+            }
+        } else {
+            setFlash($msg . '!');
+        }
         header('Location: ?tab=pages&action=edit&id=' . $id);
         exit;
     }
@@ -1438,6 +1459,62 @@ function handleSetHomePage(): void {
     
     logAction('page_set_home', 'Страница "' . $page['title'] . '" назначена главной (ID: ' . $pageId . ')', 'INFO');
     setFlash('Страница "' . $page['title'] . '" теперь главная!');
+    header('Location: ?tab=pages');
+    exit;
+}
+
+/**
+ * Снимает пометку главной со страницы.
+ *
+ * Главная не обязательна: сайт-визитка или лендинг может жить без адреса `/`.
+ * После снятия адрес `/` показывает заглушку, а странице возвращается адрес
+ * по её ID (например, `/about`).
+ *
+ * @return void
+ */
+function handleUnsetHomePage(): void {
+    $pageId = (string)($_POST['id'] ?? '');
+    if ($pageId === '') {
+        setFlash('Ошибка: ID страницы не указан.', 'error');
+        header('Location: ?tab=pages');
+        exit;
+    }
+
+    $page = loadPageById($pageId);
+    if (!$page) {
+        setFlash('Ошибка: страница не найдена.', 'error');
+        header('Location: ?tab=pages');
+        exit;
+    }
+
+    if (getHomePageId() !== $pageId) {
+        setFlash('Эта страница не главная.', 'error');
+        header('Location: ?tab=pages');
+        exit;
+    }
+
+    do_action('home_before_change', $pageId, '');
+
+    // Пустая строка, а не удаление ключа: `getHomePageId()` вернёт '',
+    // иначе могла бы «стать главной» случайная страница с ID «home».
+    $globals = getData('settings');
+    $globals['home_page_id'] = '';
+    saveData('settings', $globals);
+
+    // Возвращаем странице адрес по её ID.
+    $page['slug'] = $pageId;
+    savePageData($pageId, $page);
+
+    clearPageCacheById($pageId);
+    $homeCacheFile = APP_ROOT . '/cache/pages/home.html';
+    if (file_exists($homeCacheFile)) {
+        @unlink($homeCacheFile);
+    }
+
+    do_action('home_changed', '');
+
+    logAction('page_unset_home', 'Страница "' . $page['title'] . '" снята с главной (ID: ' . $pageId . ')', 'INFO');
+    setFlash('Страница "' . $page['title'] . '" больше не главная. Адрес / покажет заглушку.');
     header('Location: ?tab=pages');
     exit;
 }

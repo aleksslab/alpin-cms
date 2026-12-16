@@ -41,8 +41,6 @@ if (function_exists('loadActivePlugins')) {
 }
 
 $error = '';
-$generatedHash = '';
-$generatedLogin = '';
 $successMessage = '';
 
 // =========================================================================
@@ -57,6 +55,15 @@ if (isset($_GET['action']) && $_GET['action'] === 'logout') {
         $_SESSION['admin_auth'] = false; 
     }
     header('Location: index.php');
+    exit;
+}
+
+// СИСТЕМА НЕ НАСТРОЕНА: файла credentials.json ещё нет — открываем мастер
+// установки. Проверяем только наличие файла: сессия от прежней установки
+// (или общего хоста 127.0.0.1) администратора не заменяет. После создания
+// администратора файл появится, и вход пойдёт обычным путём.
+if (!file_exists(CMS_CREDS_FILE)) {
+    header('Location: setup.php');
     exit;
 }
 
@@ -79,36 +86,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_submit'])) {
     }
 }
 
-// 3. ОБРАБОТКА ГЕНЕРАЦИИ КЛЮЧА НА ЛЕТУ
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['generate_submit'])) {    
-    // Эндпоинт работает ТОЛЬКО пока нет credentials.json
-    if (file_exists(CMS_CREDS_FILE)) {
-        header('HTTP/1.1 403 Forbidden');
-        exit('Доступ запрещён: система уже настроена.');
-    }
-    
-    $newPassword = $_POST['new_password'] ?? '';
-    $newLogin = preg_replace('/[\r\n\t]+/', '', trim((string)($_POST['new_login'] ?? 'admin')));
-    if ($newLogin === '') {
-        $newLogin = 'admin';
-    }
-    if (!empty($newPassword)) {
-        $generatedHash = handleLiveHashGeneration($newPassword, $newLogin);
-        if ($generatedHash === '') {
-            $error = admin_error();
-        } else {
-            $generatedLogin = $newLogin;
-        }
-    }
-}
-
 // =========================================================================
 // КРИТИЧЕСКИЙ БАРЬЕР АВТОРИЗАЦИИ
 // =========================================================================
 $isAuth = !empty($_SESSION['admin_auth']);
 
 if (!$isAuth) {
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['login_submit']) && !isset($_POST['generate_submit'])) {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['login_submit'])) {
         header('HTTP/1.1 403 Forbidden');
         exit('Доступ запрещен: требуется авторизация.');
     }

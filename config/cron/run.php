@@ -14,6 +14,17 @@ require_once APP_ROOT . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . '
 require_once APP_ROOT . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'functions.php';
 require_once APP_ROOT . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'core' . DIRECTORY_SEPARATOR . 'admin_controller.php';
 
+// Идёт обновление ядра — код может быть полуобновлённым, задачи не запускаем.
+// Пропуск не ошибка: следующий запуск пройдёт по расписанию.
+if (isCoreUpdateInProgress()) {
+    if (!headers_sent()) {
+        header('HTTP/1.1 503 Service Unavailable');
+        header('Retry-After: 60');
+        header('Content-Type: text/plain; charset=utf-8');
+    }
+    die('Status: Skipped');
+}
+
 $token = $_GET['token'] ?? '';
 
 if ($token === '' || !hash_equals(getCronToken(), (string)$token)) {

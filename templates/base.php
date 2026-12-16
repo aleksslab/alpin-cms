@@ -72,6 +72,17 @@ if ($showHeader) {
     }
 }
 
+// Заглушка главной: страницы ещё нет (свежая установка), модулей в архиве
+// тоже нет. Показываем статическое сообщение вместо пустой страницы.
+if (empty($pageRows) && !empty($page['stub'])) {
+    echo '<section class="py-24 px-6">'
+        . '<div class="max-w-3xl mx-auto text-center">'
+        . '<h1 class="text-3xl md:text-4xl font-bold text-slate-800 mb-4">Сайт находится в разработке</h1>'
+        . '<p class="text-[var(--text-muted)] text-lg">Скоро здесь появится главная страница. Загляните позже.</p>'
+        . '</div>'
+        . '</section>';
+}
+
 if (!empty($pageRows)) {
     
     $flexZones = ['main', 'sidebar-left', 'sidebar-right'];
@@ -232,9 +243,13 @@ if ($showFooter) {
         $footerVariant = 'default';
     }
     $footerFile = APP_ROOT . '/templates/footers/' . $footerVariant . '/footer.php';
+
+    // Прижимаем футер к низу экрана, если контента мало: body — flex-колонка.
+    echo '<div class="mt-auto">';
     if (file_exists($footerFile)) {
         include $footerFile;
     } else {
         include APP_ROOT . '/includes/footer.php';
     }
+    echo '</div>';
 }

@@ -75,6 +75,7 @@ config/
 ├── index.php              # Точка входа, роутинг по tab
 ├── config.php             # Константы, сессии, DEBUG
 ├── login.php              # Форма логина
+├── setup.php              # Мастер установки (пока нет credentials.json)
 ├── .htaccess              # RewriteEngine Off + Options -Indexes
 │
 ├── cron/                  # Эндпоинты для планировщика (хостинг)
@@ -776,6 +777,8 @@ POST-форма ──► config/index.php ──► admin_controller.php ──
 | `loadPreviewById()` | Чтение временного preview |
 | `loadPageByPreviewToken()` | Поиск страницы по постоянному токену |
 | `isPreviewEnabled()` | Доступен ли предпросмотр (фильтр `preview_enabled`) |
+| `syncTemplatesData()` | Дописывает новые раскладки ядра в `templates.json`, правки пользователя сохраняет |
+| `isCoreUpdateInProgress()` | Идёт ли обновление ядра (lock `config/data/.updating`, 30 минут) |
 | `findPageBySlugHistory()` | Поиск страницы по slug_history |
 | `applyPageDefaults()` | Дефолты для страницы |
 | `getBaseUrl()` | Протокол + хост сайта |
@@ -791,7 +794,6 @@ POST-форма ──► config/index.php ──► admin_controller.php ──
 | `verifyAdminCredentials()` | Проверка логина/пароля |
 | `handleSuccessfulLogin()` | Успешный вход |
 | `handleFailedLogin()` | Неудачная попытка |
-| `handleLiveHashGeneration()` | Генерация хеша |
 | `getAdminSessionTimeoutSeconds()` | Время жизни сессии в секундах |
 | `getAdminSessionRemaining()` | Остаток текущей сессии |
 | `getAdminSessionWarnSeconds()` | Порог предупреждения |
@@ -837,6 +839,15 @@ POST-форма ──► config/index.php ──► admin_controller.php ──
 
 Генерация slug — в ядре: `ajax=translit` (`admin_ajax.php`,
 `cms_transliterate()`) не зависит от плагинов.
+
+### Мастер обновления ядра
+
+Обновление ядра — плагин `updates`: скачивание архива тега, проверка
+zip-slip, бэкап заменяемых файлов, замена пакетами с откатом. Ядро о плагине
+не знает и предоставляет только общий lock: `isCoreUpdateInProgress()`
+(`config/data/.updating`). Пока lock есть, `index.php` отдаёт `503`,
+`config/cron/run.php` — «Status: Skipped»; админка не блокируется, иначе
+мастер не смог бы продолжить. Lock старше 30 минут игнорируется.
 
 ---
 

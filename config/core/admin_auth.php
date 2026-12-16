@@ -540,38 +540,6 @@ function requireSecurityConfirmation(string $action, string $password = ''): ?ar
 }
 
 /**
- * Генерирует хэш нового пароля тем же способом, что и при входе.
- *
- * Используется при смене пароля в админке: смешивает пароль с логином
- * и «перчиной», затем хэширует `password_hash()`.
- *
- * @param string $newPassword Новый пароль
- * @param string $login       Логин, с которым будет выполняться вход
- * @return string Хэш или пустая строка при ошибке
- */
-function handleLiveHashGeneration(string $newPassword, string $login = ''): string {
-    if (!file_exists(CMS_PEPPER_FILE)) {
-        $randomPepper = bin2hex(random_bytes(32));
-        file_put_contents(CMS_PEPPER_FILE, $randomPepper);
-    }
-
-    $pepper = trim(file_get_contents(CMS_PEPPER_FILE));
-    $creds = file_exists(CMS_CREDS_FILE) ? (json_decode(file_get_contents(CMS_CREDS_FILE), true) ?? []) : [];
-    $currentLogin = (string)($creds['login'] ?? '');
-    if ($currentLogin === '') {
-        $currentLogin = $login !== '' ? $login : 'admin';
-    }
-    
-    if (!empty($pepper)) {
-        $secureMix = hash_hmac('sha256', $newPassword, $currentLogin . $pepper);
-        return password_hash($secureMix, PASSWORD_DEFAULT);
-    }
-    
-    admin_error(105);
-    return '';
-}
-
-/**
  * 7. КОНТРОЛЬ СЕССИИ ПО ТАЙМАУТУ НЕАКТИВНОСТИ (Idle Timeout)
  */
 

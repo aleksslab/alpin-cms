@@ -33,6 +33,7 @@ function handle_admin_post_actions(): void {
     elseif (isset($_POST['page_delete']))   { handleDeletePage(); exit; }
     elseif (isset($_POST['page_clone']))    { handleClonePage(); exit; }
     elseif (isset($_POST['page_set_home'])) { handleSetHomePage(); exit; }
+    elseif (isset($_POST['page_unset_home'])) { handleUnsetHomePage(); exit; }
     
     elseif (isset($_POST['menu_delete']))    { handleDeleteMenu(); exit; }
     elseif (isset($_POST['menu_set_main']))  { handleSetMainMenu(); exit; }

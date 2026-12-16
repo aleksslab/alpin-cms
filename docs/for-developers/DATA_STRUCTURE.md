@@ -693,6 +693,9 @@
 
 **`password_hash`** — **`password_hash(hash_hmac('sha256', $password, $login . $pepper))`**.
 
+Файл создаёт мастер установки (`config/setup.php`); вручную править не нужно.
+Администратора нет — файла нет, и админка открывает мастер.
+
 ---
 
 ## 📄 `config/data/modules.json`
