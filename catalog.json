@@ -345,9 +345,9 @@
             "type": "plugin",
             "name": "Проводник (Файлы)",
             "description": "Файловый менеджер: структура проекта, загрузка медиа, правка кода, CHMOD.",
-            "version": "1.0.4",
+            "version": "1.0.5",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_filemanager.zip",
-            "sha256": "94c9c964ef04285adbf5f14d662b8dc3ba698c96845ff2f195c7b1a2010f840a"
+            "sha256": "727ee5ddf71af70e5c467873c1b7cbc800a0f9f67e798b39c136998fe1163672"
         },
         "history": {
             "type": "plugin",
