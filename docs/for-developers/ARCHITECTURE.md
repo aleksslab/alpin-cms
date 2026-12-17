@@ -61,6 +61,7 @@
 │
 ├── config/                # АДМИНКА (защищена .htaccess)
 ├── data/                  # Пользовательские данные (JSON)
+│   └── overrides/         # Переопределения файлов ядра (не в git)
 ├── cache/                 # Кеш (HTML + объединённые ассеты)
 ├── modules/               # Публичные модули (выполняются на фронте)
 ├── templates/             # Шаблоны страниц, хедеров, футеров
@@ -88,6 +89,8 @@ config/
 │   ├── hooks.php          # Система хуков (add_action, add_filter, add_route)
 │   ├── cron.php           # Реестр фоновых задач (register_cron_task, состояние)
 │   ├── log.php            # Реестр действий логирования (register_log_action, группы)
+│   ├── overrides.php      # Переопределения: пути, каталог, diff, запись
+│   ├── overrides_actions.php # POST-обработчики переопределений
 │   ├── plugins.php        # Загрузчик плагинов (syncPluginsData, loadActivePlugins)
 │   ├── modules.php        # Установка/обновление/удаление модулей, syncModulesData
 │   ├── router.php         # Роутинг фронтенда (вынесен из index.php)
@@ -124,6 +127,7 @@ config/
 │   │   └── modals.php
 │   ├── pages/
 │   ├── menu/
+│   ├── overrides.php      # Вкладка «Переопределения»
 │   ├── plugins.php        # Управление плагинами
 │   ├── modules.php
 │   ├── security.php
@@ -142,6 +146,27 @@ config/
     ├── templates.json     # Список шаблонов
     └── cron_state.json    # Время последних запусков фоновых задач
 ```
+
+### Переопределения (`data/overrides/`)
+
+Пользовательские копии файлов ядра повторяют путь:
+
+```text
+data/overrides/templates/full-width.php
+data/overrides/templates/headers/default/header.php
+data/overrides/templates/footers/default/footer.php
+data/overrides/modules/hero.php
+data/overrides/templates/404.php
+```
+
+`override_path()` при подключении сначала ищет файл в `data/overrides/`, затем
+в ядре. Мастер обновления пропускает `data/overrides/`, список в админке
+строится по фактическим файлам (включая созданные вручную).
+
+Переопределяются только шаблоны страниц, хедеры, футеры, модули и страница 404.
+`templates/base.php`, `templates/maintenance.php` и файлы `config/core/` не
+переопределяются. Вкладка «Переопределения» — создание копии, ace-редактор,
+удаление и построчное сравнение с ядром.
 
 ---
 

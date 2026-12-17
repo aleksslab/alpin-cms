@@ -37,6 +37,9 @@ require_once __DIR__ . '/plugins.php';
 // Установка, обновление и удаление модулей
 require_once __DIR__ . '/modules.php';
 
+// Переопределения файлов ядра (data/overrides/)
+require_once __DIR__ . '/overrides.php';
+
 // Роутер
 require_once __DIR__ . '/router.php';
 
@@ -1107,10 +1110,10 @@ function render_module($moduleId, $moduleData = [], $settings = []) {
         }
     }
     
-    // Путь к файлу модуля на сайте
-    $moduleFile = APP_ROOT . '/modules/' . $moduleId . '.php';
+    // Путь к файлу модуля: data/overrides/modules/{id}.php или modules/{id}.php
+    $moduleFile = override_path('modules/' . $moduleId . '.php');
     
-    if (!file_exists($moduleFile)) {
+    if ($moduleFile === '' || !file_exists($moduleFile)) {
         return '<!-- Модуль ' . $moduleId . ' не найден -->';
     }
     
@@ -1461,101 +1464,27 @@ function renderMobileMenu(array $items): string {
 }
 
 /**
- * Получить список доступных шаблонов хедера
+ * Получить список доступных шаблонов хедера.
  *
- * @return array Массив с ключами: id, name, description, author, preview
+ * Ядро + `data/overrides/templates/headers/`: override с тем же ID заменяет
+ * данные ядра, новые ID добавляются в конец.
+ *
+ * @return array Массив с ключами: id, name, description, author, preview, override
  */
 function getHeaderVariants(): array {
-    $dir = APP_ROOT . '/templates/headers/';
-    $variants = [];
-    
-    if (!is_dir($dir)) {
-        return $variants;
-    }
-    
-    $folders = glob($dir . '*', GLOB_ONLYDIR);
-    foreach ($folders as $folder) {
-        $id = basename($folder);
-        $manifestPath = $folder . '/manifest.json';
-        
-        $name = $id;
-        $description = '';
-        $author = '';
-        $preview = '';
-        
-        if (file_exists($manifestPath)) {
-            $manifest = json_decode(file_get_contents($manifestPath), true);
-            if ($manifest) {
-                $name = $manifest['name'] ?? $id;
-                $description = $manifest['description'] ?? '';
-                $author = $manifest['author'] ?? '';
-            }
-        }
-        
-        $previewPath = '/templates/headers/' . $id . '/preview.png';
-        if (file_exists(APP_ROOT . $previewPath)) {
-            $preview = $previewPath;
-        }
-        
-        $variants[] = [
-            'id' => $id,
-            'name' => $name,
-            'description' => $description,
-            'author' => $author,
-            'preview' => $preview
-        ];
-    }
-    
-    return $variants;
+    return overrides_variants('headers');
 }
 
 /**
- * Получить список доступных шаблонов футера
+ * Получить список доступных шаблонов футера.
  *
- * @return array Массив с ключами: id, name, description, author, preview
+ * Ядро + `data/overrides/templates/footers/`: override с тем же ID заменяет
+ * данные ядра, новые ID добавляются в конец.
+ *
+ * @return array Массив с ключами: id, name, description, author, preview, override
  */
 function getFooterVariants(): array {
-    $dir = APP_ROOT . '/templates/footers/';
-    $variants = [];
-    
-    if (!is_dir($dir)) {
-        return $variants;
-    }
-    
-    $folders = glob($dir . '*', GLOB_ONLYDIR);
-    foreach ($folders as $folder) {
-        $id = basename($folder);
-        $manifestPath = $folder . '/manifest.json';
-        
-        $name = $id;
-        $description = '';
-        $author = '';
-        $preview = '';
-        
-        if (file_exists($manifestPath)) {
-            $manifest = json_decode(file_get_contents($manifestPath), true);
-            if ($manifest) {
-                $name = $manifest['name'] ?? $id;
-                $description = $manifest['description'] ?? '';
-                $author = $manifest['author'] ?? '';
-            }
-        }
-        
-        $previewPath = '/templates/footers/' . $id . '/preview.png';
-        if (file_exists(APP_ROOT . $previewPath)) {
-            $preview = $previewPath;
-        }
-        
-        $variants[] = [
-            'id' => $id,
-            'name' => $name,
-            'description' => $description,
-            'author' => $author,
-            'preview' => $preview
-        ];
-    }
-    
-    return $variants;
+    return overrides_variants('footers');
 }
 
 /**

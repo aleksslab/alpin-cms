@@ -105,6 +105,7 @@ function get_admin_tabs(): array {
     $modulesTabs[] = ['id' => 'pages', 'title' => 'Страницы', 'icon' => 'icon-file-text', 'visible' => true];
     $modulesTabs[] = ['id' => 'modules', 'title' => 'Управление модулями', 'icon' => 'icon-box', 'visible' => true];
     $modulesTabs[] = ['id' => 'menu', 'title' => 'Меню сайта', 'icon' => 'icon-menu', 'visible' => true];
+    $modulesTabs[] = ['id' => 'overrides', 'title' => 'Переопределения', 'icon' => 'icon-code', 'visible' => true];
     
     // Группа 2: Управление системой
     $systemTabs[] = ['id' => 'plugins', 'title' => 'Плагины', 'icon' => 'icon-puzzle'];

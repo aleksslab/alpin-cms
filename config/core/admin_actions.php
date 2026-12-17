@@ -10,6 +10,8 @@ if (!defined('APP_ROOT')) {
     die('Доступ запрещен');
 }
 
+require_once __DIR__ . '/overrides_actions.php';
+
 /**
  * Обрабатывает POST-запросы в админке.
  *
@@ -34,6 +36,11 @@ function handle_admin_post_actions(): void {
     elseif (isset($_POST['page_clone']))    { handleClonePage(); exit; }
     elseif (isset($_POST['page_set_home'])) { handleSetHomePage(); exit; }
     elseif (isset($_POST['page_unset_home'])) { handleUnsetHomePage(); exit; }
+
+    // --- ПЕРЕОПРЕДЕЛЕНИЯ ---
+    elseif (isset($_POST['override_create'])) { handleOverrideCreate(); exit; }
+    elseif (isset($_POST['override_save']))   { handleOverrideSave(); exit; }
+    elseif (isset($_POST['override_delete'])) { handleOverrideDelete(); exit; }
     
     elseif (isset($_POST['menu_delete']))    { handleDeleteMenu(); exit; }
     elseif (isset($_POST['menu_set_main']))  { handleSetMainMenu(); exit; }

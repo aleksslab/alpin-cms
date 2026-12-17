@@ -70,9 +70,10 @@ $customJs  = is_string($customJs) ? str_ireplace('</script', '<\/script', $custo
 // страница "404" из CMS (рендерится ниже обычным путём) → templates/404.php
 // → минимальная заглушка без зависимостей от кеша и модулей.
 if ($is404 && empty($page)) {
-    $notFoundTemplate = APP_ROOT . '/templates/404.php';
+    // 404 можно переопределить в data/overrides/templates/404.php.
+    $notFoundTemplate = override_path('templates/404.php');
 
-    if (file_exists($notFoundTemplate)) {
+    if ($notFoundTemplate !== '' && file_exists($notFoundTemplate)) {
         include $notFoundTemplate;
         exit;
     }
@@ -273,12 +274,13 @@ $twitterImage = !empty(TWITTER_IMAGE) ? absoluteUrl(TWITTER_IMAGE) : $ogImage;
     <?php do_action('site_preview_banner', $isPreview); ?>
     
     <?php 
-    // --- Рендерим страницу через шаблон ---
-    $templateFile = APP_ROOT . '/templates/' . ($template['id'] ?? 'full-width') . '.php';
-    if (file_exists($templateFile)) {
+    // --- Рендерим страницу через шаблон (override — из data/overrides/) ---
+    $templateId = $template['id'] ?? 'full-width';
+    $templateFile = override_path('templates/' . $templateId . '.php');
+    if ($templateFile !== '' && file_exists($templateFile)) {
         include $templateFile;
     } else {
-        echo '<div style="padding: 2rem; text-align: center; color: red;">Шаблон ' . ($template['id'] ?? 'full-width') . ' не найден!</div>';
+        echo '<div style="padding: 2rem; text-align: center; color: red;">Шаблон ' . e($templateId) . ' не найден!</div>';
     }
     ?>
 

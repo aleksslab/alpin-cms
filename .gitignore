@@ -11,6 +11,7 @@
 /data/leads/*.json
 /data/updates_cache.json
 /data/search_index.json
+/data/overrides/
 
 # === Системные данные ===
 !.gitkeep
@@ -58,6 +59,7 @@ desktop.ini
 !/config/modules/config\_vars/
 !/config/modules/menu/
 !/config/modules/pages/
+!/config/modules/overrides/
 !/config/modules/previews/
 /config/modules/previews/*
 /config/plugins/*/

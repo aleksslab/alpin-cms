@@ -88,6 +88,11 @@ function _register_core_log_actions(): void {
             'page_set_home'     => 'Назначение главной страницы',
             'page_unset_home'   => 'Снятие пометки главной',
         ]],
+        'Переопределения' => ['icon' => 'code-2', 'actions' => [
+            'override_create'   => 'Создание переопределения',
+            'override_save'     => 'Сохранение переопределения',
+            'override_delete'   => 'Удаление переопределения',
+        ]],
         'Меню' => ['icon' => 'menu', 'actions' => [
             'menu_save'         => 'Сохранение меню',
             'menu_trash'        => 'Перемещение меню в корзину',

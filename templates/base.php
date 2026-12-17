@@ -58,13 +58,14 @@ $hasSidebar = $hasSidebarLeft || $hasSidebarRight;
 
 if ($showHeader) {
     $headerVariant = $settings['header_variant'] ?? 'default';
-    // Вариант подставляется в путь include — только валидный ID существующего каталога.
+    // Вариант подставляется в путь include — только валидный ID существующего
+    // каталога (ядро или data/overrides/).
     if (!is_string($headerVariant) || !isValidId($headerVariant)
-        || !is_dir(APP_ROOT . '/templates/headers/' . $headerVariant)) {
+        || !override_dir_exists('templates/headers/' . $headerVariant)) {
         $headerVariant = 'default';
     }
     $headerFixed = $settings['header_fixed'] ?? true;
-    $headerFile = APP_ROOT . '/templates/headers/' . $headerVariant . '/header.php';
+    $headerFile = override_path('templates/headers/' . $headerVariant . '/header.php');
     if (file_exists($headerFile)) {
         include $headerFile;
     } else {
@@ -159,7 +160,7 @@ if (!empty($pageRows)) {
                     // Тип приходит из rows_json: в путь include пускаем только валидный ID.
                     $moduleType = $module['type'] ?? '';
                     $moduleType = is_string($moduleType) && isValidId($moduleType) ? $moduleType : '';
-                    $moduleFile = APP_ROOT . '/modules/' . $moduleType . '.php';
+                    $moduleFile = $moduleType !== '' ? override_path('modules/' . $moduleType . '.php') : '';
                     
                     echo '<div' . (!empty($moduleClass) ? ' class="' . e($moduleClass) . '"' : '') . (!empty($modId) ? ' id="' . e($modId) . '"' : '') . '>';
                     if ($moduleType !== '' && file_exists($moduleFile)) {
@@ -189,7 +190,7 @@ if (!empty($pageRows)) {
                         // Тип приходит из rows_json: в путь include пускаем только валидный ID.
                         $moduleType = $module['type'] ?? '';
                         $moduleType = is_string($moduleType) && isValidId($moduleType) ? $moduleType : '';
-                        $moduleFile = APP_ROOT . '/modules/' . $moduleType . '.php';
+                        $moduleFile = $moduleType !== '' ? override_path('modules/' . $moduleType . '.php') : '';
                         
                         echo '<div' . (!empty($moduleClass) ? ' class="' . e($moduleClass) . '"' : '') . (!empty($modId) ? ' id="' . e($modId) . '"' : '') . '>';
                         if ($moduleType !== '' && file_exists($moduleFile)) {
@@ -237,12 +238,13 @@ if (!empty($pageRows)) {
 
 if ($showFooter) {
     $footerVariant = $settings['footer_variant'] ?? 'default';
-    // Вариант подставляется в путь include — только валидный ID существующего каталога.
+    // Вариант подставляется в путь include — только валидный ID существующего
+    // каталога (ядро или data/overrides/).
     if (!is_string($footerVariant) || !isValidId($footerVariant)
-        || !is_dir(APP_ROOT . '/templates/footers/' . $footerVariant)) {
+        || !override_dir_exists('templates/footers/' . $footerVariant)) {
         $footerVariant = 'default';
     }
-    $footerFile = APP_ROOT . '/templates/footers/' . $footerVariant . '/footer.php';
+    $footerFile = override_path('templates/footers/' . $footerVariant . '/footer.php');
 
     // Прижимаем футер к низу экрана, если контента мало: body — flex-колонка.
     echo '<div class="mt-auto">';
