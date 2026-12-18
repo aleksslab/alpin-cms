@@ -58,10 +58,25 @@ $token = $_SESSION['csrf_token'] ?? '';
         <h1 class="text-3xl font-bold text-slate-800 mb-2">Глобальные переменные</h1>
         <p class="text-slate-500 text-sm">Управление контентом, дизайном, SEO и системными настройками сайта.</p>
     </div>
-    <button type="button" onclick="openSectionsModal()" class="px-4 py-2.5 bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition-all flex items-center gap-2 text-sm whitespace-nowrap">
-        <span class="icon-sliders-horizontal text-base"></span>
-        Настроить разделы
-    </button>
+    <div class="flex items-center gap-2 shrink-0">
+        <form method="POST" action="index.php?tab=config_vars">
+            <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
+            <button type="submit" name="export_settings" value="1" class="w-10 h-10 bg-slate-100 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-200 hover:text-slate-800 transition-all flex items-center justify-center" title="Экспорт настроек (JSON)" aria-label="Экспорт настроек (JSON)">
+                <span class="icon-download text-lg"></span>
+            </button>
+        </form>
+        <form method="POST" action="index.php?tab=config_vars" enctype="multipart/form-data" id="settings-import-form">
+            <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
+            <input type="hidden" name="import_settings" value="1">
+            <input type="file" name="settings_file" id="settings-import-file" accept=".json,application/json" class="hidden" onchange="if (this.files.length && confirm('Импортировать настройки из выбранного файла? Текущие настройки сайта будут заменены.')) { this.form.submit(); } else { this.value = ''; }">
+            <button type="button" class="w-10 h-10 bg-slate-100 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-200 hover:text-slate-800 transition-all flex items-center justify-center" title="Импорт настроек из JSON" aria-label="Импорт настроек из JSON" onclick="document.getElementById('settings-import-file').click()">
+                <span class="icon-upload text-lg"></span>
+            </button>
+        </form>
+        <button type="button" onclick="openSectionsModal()" class="w-10 h-10 bg-slate-100 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-200 hover:text-slate-800 transition-all flex items-center justify-center" title="Настроить разделы" aria-label="Настроить разделы">
+            <span class="icon-sliders-horizontal text-lg"></span>
+        </button>
+    </div>
 </div>
 
 <form method="POST" action="index.php?tab=config_vars" class="space-y-6">

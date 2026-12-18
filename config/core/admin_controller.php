@@ -428,6 +428,233 @@ function post_flag(string $name): bool {
 }
 
 /**
+ * Синхронизирует css/custom.css с полем custom_css из настроек.
+ *
+ * Пустое значение удаляет файл: иначе на сайте остались бы старые стили,
+ * которых в настройках уже нет.
+ *
+ * @param array $settings Настройки сайта
+ * @return void
+ */
+function applyCustomCssFromSettings(array $settings): void {
+    $customCssFile = APP_ROOT . '/css/custom.css';
+    $customCssValue = (string)($settings['custom_css'] ?? '');
+
+    if (trim($customCssValue) !== '') {
+        if (!safeFileWrite($customCssFile, $customCssValue)) {
+            logAction('settings_save', 'Не удалось записать css/custom.css', 'ERROR');
+        }
+    } elseif (is_file($customCssFile) && !@unlink($customCssFile)) {
+        logAction('settings_save', 'Не удалось удалить css/custom.css', 'ERROR');
+    }
+}
+
+/**
+ * Скачивает текущие настройки сайта одним JSON-файлом.
+ *
+ * Отдаёт data/settings.json в формате pretty print с заголовком
+ * Content-Disposition: attachment. Вызывается только после проверки CSRF.
+ *
+ * @return void
+ */
+function handleExportSettings(): void {
+    if (isSettingsFileBroken()) {
+        setFlash('Файл data/settings.json повреждён — экспорт невозможен. Восстановите его из резервной копии.', 'error', 8);
+        header('Location: index.php?tab=config_vars');
+        exit;
+    }
+
+    if (!is_file(DATA_DIR . 'settings.json')) {
+        setFlash('Файл data/settings.json не найден — экспортировать нечего.', 'error', 8);
+        header('Location: index.php?tab=config_vars');
+        exit;
+    }
+
+    $settings = getSettingsData(true);
+    if (empty($settings)) {
+        setFlash('Файл data/settings.json пуст — экспортировать нечего.', 'error', 8);
+        header('Location: index.php?tab=config_vars');
+        exit;
+    }
+
+    $json = json_encode($settings, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    if ($json === false) {
+        logAction('settings_save', 'Ошибка экспорта настроек сайта в JSON', 'ERROR');
+        setFlash('Не удалось сформировать JSON настроек.', 'error', 8);
+        header('Location: index.php?tab=config_vars');
+        exit;
+    }
+
+    logAction('settings_save', 'Настройки сайта экспортированы в JSON', 'INFO');
+
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+
+    header('Content-Description: File Transfer');
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="alpin-cms-settings-' . date('Ymd-His') . '.json"');
+    header('Content-Transfer-Encoding: binary');
+    header('Expires: 0');
+    header('Cache-Control: no-store, max-age=0, must-revalidate');
+    header('Pragma: public');
+    header('Content-Length: ' . strlen($json));
+
+    echo $json;
+    exit;
+}
+
+/**
+ * Разбирает и проверяет JSON, загруженный для импорта настроек.
+ *
+ * Ожидается объект верхнего уровня. HTML-поля проверяются теми же
+ * правилами, что и при обычном сохранении из формы.
+ *
+ * @param string $raw Содержимое загруженного файла
+ * @return array ['settings' => array|null, 'error' => string]
+ */
+function parseImportedSettings(string $raw): array {
+    if (strncmp($raw, "\xEF\xBB\xBF", 3) === 0) {
+        $raw = substr($raw, 3);
+    }
+
+    $raw = trim($raw);
+    if ($raw === '') {
+        return ['settings' => null, 'error' => 'Файл пуст.'];
+    }
+
+    $decoded = json_decode($raw);
+    if (json_last_error() !== JSON_ERROR_NONE || !($decoded instanceof stdClass)) {
+        return ['settings' => null, 'error' => 'Файл не является корректным JSON-объектом настроек.'];
+    }
+
+    $settings = json_decode($raw, true);
+    if (!is_array($settings)) {
+        return ['settings' => null, 'error' => 'Не удалось прочитать настройки из файла.'];
+    }
+    if (empty($settings)) {
+        return ['settings' => null, 'error' => 'Файл не содержит настроек.'];
+    }
+
+    $htmlFields = [
+        'name'            => 'Название компании',
+        'slogan'          => 'Слоган',
+        'footer_copyright' => 'Текст копирайта',
+    ];
+    foreach ($htmlFields as $key => $label) {
+        if (!array_key_exists($key, $settings)) {
+            continue;
+        }
+        if (!is_string($settings[$key])) {
+            return ['settings' => null, 'error' => 'Поле "' . $label . '" должно быть строкой.'];
+        }
+        $error = validateHtml($settings[$key]);
+        if ($error !== null) {
+            return ['settings' => null, 'error' => 'Поле "' . $label . '": ' . $error];
+        }
+        $settings[$key] = sanitizeHtml($settings[$key]);
+    }
+
+    $arrayFields = [
+        'theme',
+        'socials',
+        'minify_exceptions',
+        'config_sections_order',
+        'config_sections_hidden',
+        'log_settings',
+        'search',
+    ];
+    foreach ($arrayFields as $key) {
+        if (array_key_exists($key, $settings) && !is_array($settings[$key])) {
+            return ['settings' => null, 'error' => 'Поле "' . $key . '" должно быть объектом или массивом.'];
+        }
+    }
+
+    return ['settings' => $settings, 'error' => ''];
+}
+
+/**
+ * Восстанавливает настройки сайта из загруженного JSON-файла.
+ *
+ * Полностью заменяет settings.json, синхронизирует custom.css, вызывает
+ * хуки сохранения и сбрасывает кеш страниц.
+ *
+ * @return array ['success' => string, 'error' => string]
+ */
+function handleImportSettings(): array {
+    if (empty($_FILES['settings_file']) || !is_array($_FILES['settings_file'])) {
+        return ['success' => '', 'error' => 'Файл настроек не выбран.'];
+    }
+
+    $file = $_FILES['settings_file'];
+    $errorCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($errorCode !== UPLOAD_ERR_OK) {
+        $uploadErrors = [
+            UPLOAD_ERR_INI_SIZE   => 'Файл превышает допустимый размер загрузки на сервере.',
+            UPLOAD_ERR_FORM_SIZE  => 'Файл слишком большой.',
+            UPLOAD_ERR_PARTIAL    => 'Файл загружен не полностью.',
+            UPLOAD_ERR_NO_FILE    => 'Файл настроек не выбран.',
+            UPLOAD_ERR_NO_TMP_DIR => 'На сервере нет временной папки для загрузки.',
+            UPLOAD_ERR_CANT_WRITE => 'Не удалось записать файл на диск сервера.',
+            UPLOAD_ERR_EXTENSION  => 'Загрузка файла остановлена расширением PHP.',
+        ];
+        $message = $uploadErrors[$errorCode] ?? 'Не удалось загрузить файл настроек.';
+        return ['success' => '', 'error' => $message];
+    }
+
+    $tmpName = (string)($file['tmp_name'] ?? '');
+    if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+        return ['success' => '', 'error' => 'Файл не был загружен через форму.'];
+    }
+
+    $size = (int)($file['size'] ?? 0);
+    if ($size <= 0) {
+        return ['success' => '', 'error' => 'Файл пуст.'];
+    }
+    if ($size > 1024 * 1024) {
+        return ['success' => '', 'error' => 'Файл слишком большой: максимум 1 МБ.'];
+    }
+
+    $raw = @file_get_contents($tmpName);
+    if ($raw === false) {
+        return ['success' => '', 'error' => 'Не удалось прочитать загруженный файл.'];
+    }
+
+    $parsed = parseImportedSettings($raw);
+    if ($parsed['error'] !== '' || !is_array($parsed['settings'])) {
+        return ['success' => '', 'error' => $parsed['error'] ?: 'Некорректный файл настроек.'];
+    }
+
+    $newSettings = $parsed['settings'];
+    $oldSettings = getSettingsData(true);
+
+    // Хук «до сохранения настроек» — как при обычном сохранении формы.
+    do_action('settings_before_save', $newSettings);
+
+    if (!saveData('settings', $newSettings)) {
+        logAction('settings_save', 'Ошибка импорта настроек сайта из JSON', 'ERROR');
+        return ['success' => '', 'error' => 'Не удалось записать data/settings.json.'];
+    }
+
+    logAction('settings_save', 'Настройки сайта импортированы из JSON', 'INFO');
+    applyCustomCssFromSettings($newSettings);
+
+    // Секция «Почта» и прочие данные плагинов лежат вне settings.json —
+    // импорт их не затрагивает, но сбрасываем кеш страниц целиком.
+    clearPageCache();
+
+    $oldMinify = !empty($oldSettings['assets_minify']);
+    $newMinify = !empty($newSettings['assets_minify']);
+    if (!$oldMinify && $newMinify) {
+        createMinFilesForAllModules($newSettings);
+    }
+
+    do_action('settings_saved', $oldSettings, $newSettings);
+
+    return ['success' => 'Настройки сайта импортированы из JSON.', 'error' => ''];
+}
+
+/**
  * Сохраняет настройки сайта из формы «Настройки».
  *
  * Валидирует HTML-поля, собирает `settings.json`, применяет фильтры
@@ -675,17 +902,8 @@ function handleSaveSettings(): array {
         logAction('settings_save', 'Настройки сайта обновлены', 'INFO');
 
         // Пользовательский CSS — отдельным файлом: инлайновый <style> браузер
-        // не кеширует. Пустое значение удаляет файл, иначе на сайте остались бы
-        // старые стили, которых в настройках уже нет.
-        $customCssFile = APP_ROOT . '/css/custom.css';
-        $customCssValue = (string)($newSettings['custom_css'] ?? '');
-        if (trim($customCssValue) !== '') {
-            if (!safeFileWrite($customCssFile, $customCssValue)) {
-                logAction('settings_save', 'Не удалось записать css/custom.css', 'ERROR');
-            }
-        } elseif (is_file($customCssFile) && !@unlink($customCssFile)) {
-            logAction('settings_save', 'Не удалось удалить css/custom.css', 'ERROR');
-        }
+        // не кеширует.
+        applyCustomCssFromSettings($newSettings);
 
         // Плагины: настройки сохранены (SEO, кеш, .min и т.п.)
         do_action('settings_saved', $oldSettings, $newSettings);

@@ -13,7 +13,10 @@
                 <div class="editor-field">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Meta Title</label>
                     <input type="text" name="set_meta_title" value="<?php echo e($metaTitle); ?>" class="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-xl text-base text-slate-800 focus:outline-none focus:border-[var(--primary-color)]" placeholder="Название компании - описание" />
-                    <p class="text-[10px] text-slate-400 mt-1">Рекомендуемая длина: 50-60 символов</p>
+                    <p class="text-[10px] text-slate-400 mt-1 flex items-center justify-between gap-2">
+                        <span>Рекомендуемая длина: 50-60 символов</span>
+                        <span class="js-seo-counter whitespace-nowrap" data-field="set_meta_title" data-max="60"></span>
+                    </p>
                 </div>
                 <div class="editor-field">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Meta Keywords</label>
@@ -26,7 +29,10 @@
                 <div class="editor-field">
                     <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Meta Description</label>
                     <textarea name="set_meta_description" rows="3" class="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-xl text-base text-slate-800 focus:outline-none focus:border-[var(--primary-color)]" placeholder="Краткое описание сайта для поисковых систем"><?php echo e($metaDesc); ?></textarea>
-                    <p class="text-[10px] text-slate-400 mt-1">Рекомендуемая длина: 150-160 символов</p>
+                    <p class="text-[10px] text-slate-400 mt-1 flex items-center justify-between gap-2">
+                        <span>Рекомендуемая длина: 150-160 символов</span>
+                        <span class="js-seo-counter whitespace-nowrap" data-field="set_meta_description" data-max="160"></span>
+                    </p>
                 </div>
             </div>
 

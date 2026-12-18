@@ -212,6 +212,9 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                         <?php 
                         $isHome = ($page['slug'] === '');
                         $badge = getPageStatusBadge($page);
+                        $frontUrl = absoluteUrl($isHome ? '/' : '/' . $page['slug']);
+                        $isFrontVisible = (($page['status'] ?? '') === 'published')
+                            && (empty($page['unpublish_at']) || (int)$page['unpublish_at'] > time());
                         ?>
                         <tr class="hover:bg-slate-50 transition-colors group border-b border-slate-100">
                             <td class="py-3 px-4">
@@ -222,12 +225,12 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                             <td class="py-3 font-semibold text-slate-800">
                                 <?php if ($page['id'] !== getHomePageId()): ?>
                                     <span class="inline-flex items-center gap-1">
-                                        <?php echo e($page['title']); ?>
+                                        <a href="?tab=pages&action=edit&id=<?php echo e($page['id']); ?>" class="hover:text-[var(--primary-color)] hover:underline transition-colors"><?php echo e($page['title']); ?></a>
                                         <button type="submit" form="page-actions-<?php echo e($page['id']); ?>" name="page_set_home" value="1" class="icon-star text-slate-300 text-sm hover:text-amber-500 transition-colors cursor-pointer" title="Сделать главной" onclick="return confirm('Сделать страницу &quot;<?php echo e($page['title']); ?>&quot; главной?')"></button>
                                     </span>
                                 <?php else: ?>
                                     <span class="inline-flex items-center gap-1">
-                                        <?php echo e($page['title']); ?>
+                                        <a href="?tab=pages&action=edit&id=<?php echo e($page['id']); ?>" class="hover:text-[var(--primary-color)] hover:underline transition-colors"><?php echo e($page['title']); ?></a>
                                         <button type="submit" form="page-actions-<?php echo e($page['id']); ?>" name="page_unset_home" value="1" class="icon-star text-amber-500 text-sm hover:text-rose-500 transition-colors cursor-pointer" title="Снять с главной" onclick="return confirm('Снять страницу &quot;<?php echo e($page['title']); ?>&quot; с главной? Адрес / покажет заглушку')"></button>
                                     </span>
                                 <?php endif; ?>
@@ -247,6 +250,20 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                                     <a href="?tab=pages&action=edit&id=<?php echo e($page['id']); ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all" title="Редактировать">
                                         <span class="icon-edit text-sm"></span>
                                     </a>
+
+                                    <?php if ($isFrontVisible): ?>
+                                        <a href="<?php echo e($frontUrl); ?>" target="_blank" rel="noopener" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all" title="Открыть на сайте">
+                                            <span class="icon-eye text-sm"></span>
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-100 text-slate-300 bg-slate-50 cursor-not-allowed" title="Не опубликована — на сайте недоступна" aria-label="Не опубликована — на сайте недоступна">
+                                            <span class="icon-eye-off text-sm"></span>
+                                        </span>
+                                    <?php endif; ?>
+
+                                    <button type="button" class="js-copy-page-url w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all cursor-pointer" data-url="<?php echo e($frontUrl); ?>" title="Скопировать ссылку">
+                                        <span class="icon-link text-sm"></span>
+                                    </button>
 
                                     <form id="page-actions-<?php echo e($page['id']); ?>" method="POST" action="index.php?tab=pages" class="flex items-center gap-1.5">
                                         <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
@@ -294,6 +311,9 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
             <?php 
             $isHome = ($page['slug'] === '');
             $badge = getPageStatusBadge($page);
+            $frontUrl = absoluteUrl($isHome ? '/' : '/' . $page['slug']);
+            $isFrontVisible = (($page['status'] ?? '') === 'published')
+                && (empty($page['unpublish_at']) || (int)$page['unpublish_at'] > time());
             ?>
             <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
                 <div class="flex items-start justify-between border-b border-slate-100 pb-3 mb-3">
@@ -303,12 +323,12 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                                    class="js-page-check w-4 h-4 rounded border-slate-300 text-[var(--primary-color)] focus:ring-[var(--primary-color)] cursor-pointer">
                             <?php if ($page['id'] !== getHomePageId()): ?>
                                 <span class="inline-flex items-center gap-1">
-                                    <span class="text-base font-bold text-slate-800"><?php echo e($page['title']); ?></span>
+                                    <a href="?tab=pages&action=edit&id=<?php echo e($page['id']); ?>" class="text-base font-bold text-slate-800 hover:text-[var(--primary-color)] hover:underline transition-colors"><?php echo e($page['title']); ?></a>
                                     <button type="submit" form="page-actions-mobile-<?php echo e($page['id']); ?>" name="page_set_home" value="1" class="icon-star text-slate-300 text-sm hover:text-amber-500 transition-colors cursor-pointer" title="Сделать главной" onclick="return confirm('Сделать страницу &quot;<?php echo e($page['title']); ?>&quot; главной?')"></button>
                                 </span>
                             <?php else: ?>
                                 <span class="inline-flex items-center gap-1">
-                                    <span class="text-base font-bold text-slate-800"><?php echo e($page['title']); ?></span>
+                                    <a href="?tab=pages&action=edit&id=<?php echo e($page['id']); ?>" class="text-base font-bold text-slate-800 hover:text-[var(--primary-color)] hover:underline transition-colors"><?php echo e($page['title']); ?></a>
                                     <button type="submit" form="page-actions-mobile-<?php echo e($page['id']); ?>" name="page_unset_home" value="1" class="icon-star text-amber-500 text-sm hover:text-rose-500 transition-colors cursor-pointer" title="Снять с главной" onclick="return confirm('Снять страницу &quot;<?php echo e($page['title']); ?>&quot; с главной? Адрес / покажет заглушку')"></button>
                                 </span>
                             <?php endif; ?>
@@ -331,29 +351,46 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
-                    <a href="?tab=pages&action=edit&id=<?php echo e($page['id']); ?>" class="flex-1 h-10 bg-white border border-slate-200 text-slate-600 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-slate-50">
-                        <span class="icon-edit text-xs"></span> Редактировать
-                    </a>
-
-                    <form id="page-actions-mobile-<?php echo e($page['id']); ?>" method="POST" action="index.php?tab=pages" class="flex items-center gap-2 flex-1">
-                        <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
-                        <input type="hidden" name="id" value="<?php echo e($page['id']); ?>">
-
-                        <button type="submit" name="page_clone" value="1" class="flex-1 h-10 bg-white border border-slate-200 text-slate-600 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-slate-50" onclick="return confirm('Клонировать страницу &quot;<?php echo e($page['title']); ?>&quot;?')">
-                            <span class="icon-copy text-xs"></span> Клонировать
-                        </button>
-
-                        <?php if (!$isHome): ?>
-                            <button type="submit" name="page_delete" value="1" class="w-10 h-10 flex-shrink-0 bg-white border border-rose-100 text-rose-500 rounded-lg flex items-center justify-center transition-all cursor-pointer hover:bg-rose-50" title="Удалить" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('page', $page['title']))); ?>">
-                                <span class="icon-trash-2 text-sm"></span>
-                            </button>
+                <div class="flex flex-col gap-2 pt-2 border-t border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <?php if ($isFrontVisible): ?>
+                            <a href="<?php echo e($frontUrl); ?>" target="_blank" rel="noopener" class="flex-1 h-10 bg-white border border-slate-200 text-slate-600 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-slate-50" title="Открыть на сайте">
+                                <span class="icon-eye text-xs"></span> Открыть на сайте
+                            </a>
                         <?php else: ?>
-                            <button type="button" class="w-10 h-10 flex-shrink-0 bg-white border border-slate-200 text-slate-400 rounded-lg flex items-center justify-center cursor-not-allowed opacity-40" disabled title="Главную страницу нельзя удалить">
-                                <span class="icon-trash-2 text-sm"></span>
-                            </button>
+                            <span class="flex-1 h-10 bg-slate-50 border border-slate-100 text-slate-300 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-not-allowed" title="Не опубликована — на сайте недоступна">
+                                <span class="icon-eye-off text-xs"></span> Не опубликована
+                            </span>
                         <?php endif; ?>
-                    </form>
+                        <button type="button" class="js-copy-page-url flex-1 h-10 bg-white border border-slate-200 text-slate-600 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-slate-50" data-url="<?php echo e($frontUrl); ?>" title="Скопировать ссылку">
+                            <span class="icon-link text-xs"></span> Копировать ссылку
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <a href="?tab=pages&action=edit&id=<?php echo e($page['id']); ?>" class="flex-1 h-10 bg-white border border-slate-200 text-slate-600 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-slate-50">
+                            <span class="icon-edit text-xs"></span> Редактировать
+                        </a>
+
+                        <form id="page-actions-mobile-<?php echo e($page['id']); ?>" method="POST" action="index.php?tab=pages" class="flex items-center gap-2 flex-1">
+                            <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
+                            <input type="hidden" name="id" value="<?php echo e($page['id']); ?>">
+
+                            <button type="submit" name="page_clone" value="1" class="flex-1 h-10 bg-white border border-slate-200 text-slate-600 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-slate-50" onclick="return confirm('Клонировать страницу &quot;<?php echo e($page['title']); ?>&quot;?')">
+                                <span class="icon-copy text-xs"></span> Клонировать
+                            </button>
+
+                            <?php if (!$isHome): ?>
+                                <button type="submit" name="page_delete" value="1" class="w-10 h-10 flex-shrink-0 bg-white border border-rose-100 text-rose-500 rounded-lg flex items-center justify-center transition-all cursor-pointer hover:bg-rose-50" title="Удалить" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('page', $page['title']))); ?>">
+                                    <span class="icon-trash-2 text-sm"></span>
+                                </button>
+                            <?php else: ?>
+                                <button type="button" class="w-10 h-10 flex-shrink-0 bg-white border border-slate-200 text-slate-400 rounded-lg flex items-center justify-center cursor-not-allowed opacity-40" disabled title="Главную страницу нельзя удалить">
+                                    <span class="icon-trash-2 text-sm"></span>
+                                </button>
+                            <?php endif; ?>
+                        </form>
+                    </div>
                 </div>
             </div>
         <?php endforeach; ?>
@@ -524,6 +561,68 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
         });
         updateBulkBar();
     };
+
+    // Копирование фронт-ссылки: делегирование на document, чтобы работало
+    // и для десктопной таблицы, и для мобильных карточек.
+    function copyPageLinkFallback(text) {
+        var area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.top = '-1000px';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        var ok = false;
+        try {
+            ok = document.execCommand('copy');
+        } catch (e) {
+            ok = false;
+        }
+        area.remove();
+        return ok;
+    }
+
+    document.addEventListener('click', function (event) {
+        var btn = event.target && event.target.closest ? event.target.closest('.js-copy-page-url') : null;
+        if (!btn) {
+            return;
+        }
+
+        var url = btn.getAttribute('data-url') || '';
+        if (!url) {
+            return;
+        }
+
+        function showCopied() {
+            var icon = btn.querySelector('.icon-link, .icon-check');
+            if (!icon) {
+                return;
+            }
+            icon.classList.remove('icon-link');
+            icon.classList.add('icon-check');
+            btn.style.color = '#059669';
+            if (btn._copyResetTimer) {
+                window.clearTimeout(btn._copyResetTimer);
+            }
+            btn._copyResetTimer = window.setTimeout(function () {
+                icon.classList.remove('icon-check');
+                icon.classList.add('icon-link');
+                btn.style.color = '';
+                btn._copyResetTimer = null;
+            }, 1500);
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(url).then(showCopied).catch(function () {
+                if (copyPageLinkFallback(url)) {
+                    showCopied();
+                }
+            });
+        } else if (copyPageLinkFallback(url)) {
+            showCopied();
+        }
+    });
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', updateBulkBar);

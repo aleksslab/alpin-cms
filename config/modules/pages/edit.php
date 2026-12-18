@@ -125,11 +125,16 @@ $formActionUrl = '?tab=pages&action=' . $formAction . ($isEdit ? '&id=' . $pageI
                         <div class="editor-field">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Заголовок страницы <span class="text-rose-500">*</span></label>
                             <input type="text" name="title" value="<?php echo e($pageTitle); ?>" required placeholder="Например: О компании" class="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-xl text-base text-slate-800 focus:outline-none focus:border-[var(--primary-color)]">
+                            <p class="text-[10px] text-slate-400 mt-1 flex items-center justify-between gap-2">
+                                <span>Рекомендуется до 60 символов.</span>
+                                <span class="js-seo-counter whitespace-nowrap" data-field="title" data-max="60"></span>
+                            </p>
                         </div>
                         <div class="editor-field">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">ЧПУ (Slug) <span class="text-rose-500">*</span></label>
                             <input type="text" name="slug" id="slug-input" value="<?php echo e($pageSlug); ?>" placeholder="about" class="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-xl text-base text-slate-800 font-mono focus:outline-none focus:border-[var(--primary-color)]">
                             <div class="text-[10px] text-slate-400 mt-1">Только латиница, цифры, дефис и подчёркивание. Будет использован в URL: <span id="slug-preview" class="text-[var(--primary-color)] font-semibold">/<?php echo e($pageSlug); ?></span></div>
+                            <div id="slug-status" class="js-slug-status text-[10px] mt-0.5" aria-live="polite"></div>
                         </div>
                     </div>
                     
@@ -236,7 +241,10 @@ $formActionUrl = '?tab=pages&action=' . $formAction . ($isEdit ? '&id=' . $pageI
                     <div>
                         <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Meta-описание</label>
                         <textarea name="meta_description" rows="3" placeholder="Краткое описание страницы для поисковых систем" class="w-full px-5 py-3.5 bg-white border border-slate-200 rounded-xl text-base text-slate-800 focus:outline-none focus:border-[var(--primary-color)] resize-y"><?php echo e($pageMetaDesc); ?></textarea>
-                        <p class="text-[10px] text-slate-400 mt-1">Рекомендуемая длина: 150-160 символов.</p>
+                        <p class="text-[10px] text-slate-400 mt-1 flex items-center justify-between gap-2">
+                            <span>Рекомендуемая длина: 150-160 символов.</span>
+                            <span class="js-seo-counter whitespace-nowrap" data-field="meta_description" data-max="160"></span>
+                        </p>
                     </div>
                     <div>
                         <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Ключевые слова</label>

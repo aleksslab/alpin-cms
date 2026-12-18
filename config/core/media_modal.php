@@ -88,6 +88,8 @@ foreach ($files as $file) {
                             <div class="absolute bottom-2 right-2 bg-black/70 text-white text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm">
                                 <?php echo e($displayExt); ?>
                             </div>
+                            <!-- Размеры изображения (заполняются media_modal.js) -->
+                            <span class="js-media-dims absolute bottom-2 left-2 hidden bg-black/70 text-white text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm"></span>
                             <div class="absolute inset-0 bg-slate-900/20 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center">
                                 <span class="px-2 py-1 bg-white text-slate-800 text-[10px] font-bold rounded-lg shadow border border-slate-100">Выбрать</span>
                             </div>

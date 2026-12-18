@@ -1119,6 +1119,42 @@
         });
     }
 
+    // ===== СЧЁТЧИКИ СИМВОЛОВ ДЛЯ SEO-ПОЛЕЙ =====
+    // Лимиты совпадают с SEO-аудитом: Title до 60, Description до 160.
+    // Работает в редакторе страницы и в настройках сайта; повторный запуск
+    // main.js (страница подключает его сама) не вешает второй обработчик.
+    function initSeoCounters() {
+        var counters = document.querySelectorAll('.js-seo-counter');
+        if (!counters.length) {
+            return;
+        }
+
+        counters.forEach(function(counter) {
+            if (counter.getAttribute('data-seo-counter-init') === '1') {
+                return;
+            }
+
+            var fieldName = counter.getAttribute('data-field');
+            var max = parseInt(counter.getAttribute('data-max'), 10);
+            var field = fieldName ? document.querySelector('[name="' + fieldName + '"]') : null;
+            if (!field || !max) {
+                return;
+            }
+
+            function update() {
+                var length = Array.from(field.value || '').length;
+                counter.textContent = length + ' / ' + max;
+                var over = length > max;
+                counter.classList.toggle('text-rose-500', over);
+                counter.classList.toggle('font-semibold', over);
+            }
+
+            field.addEventListener('input', update);
+            update();
+            counter.setAttribute('data-seo-counter-init', '1');
+        });
+    }
+
     // ===== ИНИЦИАЛИЗАЦИЯ =====
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() {
@@ -1131,6 +1167,7 @@
             initThemeToggle();
             initSessionTimer();
             initAdminSearch();
+            initSeoCounters();
         });
     } else {
         initLoginToggle();
@@ -1142,6 +1179,7 @@
         initThemeToggle();
         initSessionTimer();
         initAdminSearch();
+        initSeoCounters();
     }
 
 })();

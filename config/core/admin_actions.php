@@ -23,6 +23,17 @@ function handle_admin_post_actions(): void {
 
     // --- НАСТРОЙКИ И СТРАНИЦЫ ---
     if (isset($_POST['save_settings']))       { $res = handleSaveSettings(); }
+    elseif (isset($_POST['export_settings'])) { handleExportSettings(); }
+    elseif (isset($_POST['import_settings'])) {
+        $res = handleImportSettings();
+        if (!empty($res['success'])) {
+            setFlash($res['success']);
+        } elseif (!empty($res['error'])) {
+            setFlash($res['error'], 'error', 8);
+        }
+        header('Location: index.php?tab=config_vars');
+        exit;
+    }
     elseif (isset($_POST['save_menu']))       { $res = handleSaveMenu(); }
     elseif (isset($_POST['save_page']))       { $res = handleSavePage(); }
     

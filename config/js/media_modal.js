@@ -29,6 +29,7 @@
             // data-folder уже задан в media_modal.php, не трогаем
             modal.setAttribute('data-root', root ? '1' : '0');
             modal.classList.add('active');
+            refreshGridDims();
         }
     }
 
@@ -38,6 +39,39 @@
         const errorMsg = document.getElementById('upload-error-msg');
         if (errorMsg) { errorMsg.classList.add('hidden'); }
         activeInputTarget = null;
+    }
+
+    /**
+     * Заполняет плашку .js-media-dims шириной и высотой после загрузки картинки.
+     * @param {HTMLImageElement} img
+     */
+    function applyImageDims(img) {
+        const badge = img.closest('.js-media-item');
+        if (!badge) return;
+        const dimsEl = badge.querySelector('.js-media-dims');
+        if (!dimsEl) return;
+
+        const setDims = function() {
+            if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                dimsEl.textContent = img.naturalWidth + '×' + img.naturalHeight;
+                dimsEl.classList.remove('hidden');
+            }
+        };
+
+        if (img.complete) {
+            setDims();
+        } else {
+            img.addEventListener('load', setDims);
+        }
+    }
+
+    /**
+     * Заполняет размеры для всех плиток в сетке медиа-модалки.
+     */
+    function refreshGridDims() {
+        const grid = document.getElementById('media-grid');
+        if (!grid) return;
+        Array.prototype.forEach.call(grid.querySelectorAll('.js-media-item img'), applyImageDims);
     }
 
     window.selectImageForTarget = function(url) {
@@ -132,11 +166,13 @@
 
                 newCard.innerHTML = `
                     <img src="${safeImgSrc}" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
+                    <span class="js-media-dims absolute bottom-2 left-2 hidden bg-black/70 text-white text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm"></span>
                     <div class="absolute inset-0 bg-slate-900/20 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center">
                         <span class="px-2 py-1 bg-white text-slate-800 text-[10px] font-bold rounded-lg shadow border border-slate-100">Выбрать</span>
                     </div>
                 `;
                 if (grid) { grid.insertBefore(newCard, grid.firstChild); }
+                applyImageDims(newCard.querySelector('img'));
                 selectImageForTarget(data.url);
                 if (fileInput) fileInput.value = '';
             } else {

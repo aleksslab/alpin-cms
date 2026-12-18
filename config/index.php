@@ -201,24 +201,29 @@ if ($isAuth) {
         ?>
 
         <!-- ГЛОБАЛЬНЫЙ ХЕДЕР АДМИНКИ -->
-        <header class="w-full bg-white border-b border-slate-100 shadow-sm sticky top-0 z-50 h-20 flex items-center justify-between px-6">
-            <div class="flex items-center gap-4">
+        <header class="w-full bg-white border-b border-slate-100 shadow-sm sticky top-0 z-50 h-20 flex items-center justify-between px-3 sm:px-6">
+            <div class="flex items-center gap-2 sm:gap-4">
                 <!-- МОБИЛЬНАЯ КНОПКА БУРГЕРА -->
-                <button type="button" id="js-burger-trigger" class="md:hidden w-12 h-12 border border-slate-200 rounded-xl flex items-center justify-center text-slate-500 cursor-pointer bg-slate-50 hover:bg-slate-100 transition-all" title="Открыть меню">
+                <button type="button" id="js-burger-trigger" class="md:hidden w-10 h-10 border border-slate-200 rounded-xl flex items-center justify-center text-slate-500 cursor-pointer bg-slate-50 hover:bg-slate-100 transition-all" title="Открыть меню">
                     <span class="icon-menu text-xl" id="js-burger-icon"></span>
                 </button>
                 <div class="flex items-center gap-3">
-                    <span class="text-lg font-black tracking-tight text-slate-800">AlPin<span class="text-[var(--primary-color)]">CMS</span></span>
+                    <span class="text-base sm:text-lg font-black tracking-tight text-slate-800">AlPin<span class="text-[var(--primary-color)]">CMS</span></span>
                     <span class="hidden sm:inline-block text-xs font-bold px-2.5 py-1 bg-emerald-50 text-[var(--primary-color)] rounded-full border border-emerald-100">CMS Mode</span>
                 </div>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5 sm:gap-3">
                 <!-- Поиск по админке (Ctrl+K) -->
-                <button type="button" id="js-admin-search-trigger" class="h-10 px-3 border border-slate-200 rounded-xl flex items-center gap-2 text-slate-500 bg-white hover:bg-slate-50 transition-all cursor-pointer" title="Поиск по админке (Ctrl+K)" aria-label="Поиск по админке">
+                <button type="button" id="js-admin-search-trigger" class="w-10 h-10 px-0 lg:w-auto lg:px-3 border border-slate-200 rounded-xl flex items-center justify-center gap-2 text-slate-500 bg-white hover:bg-slate-50 transition-all cursor-pointer" title="Поиск по админке (Ctrl+K)" aria-label="Поиск по админке">
                     <span class="icon-search text-lg"></span>
                     <span class="hidden lg:inline text-sm font-bold">Поиск</span>
                     <span class="hidden lg:inline text-[10px] font-bold text-slate-400 bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5">Ctrl K</span>
                 </button>
+                <!-- Переход на сайт (фронт) -->
+                <a href="../" target="_blank" rel="noopener" class="w-10 h-10 px-0 lg:w-auto lg:px-3 border border-slate-200 rounded-xl flex items-center justify-center gap-2 text-slate-500 bg-white hover:bg-slate-50 transition-all" title="Открыть сайт в новой вкладке" aria-label="Открыть сайт">
+                    <span class="icon-external-link text-lg"></span>
+                    <span class="hidden lg:inline text-sm font-bold">На сайт</span>
+                </a>
                 <!-- Уведомление об обновлениях (хук для плагинов) -->
                 <?php do_action('admin_header_notifications'); ?>
                 <!-- Переключатель темы -->
@@ -227,8 +232,9 @@ if ($isAuth) {
                 </button>
 
                 <!-- Выход -->
-                <a href="index.php?action=logout" class="text-sm font-bold text-slate-500 hover:text-rose-600 transition-colors flex items-center gap-2">
-                    Выйти <span class="icon-log-out text-base"></span>
+                <a href="index.php?action=logout" class="w-10 h-10 sm:w-auto sm:h-auto text-sm font-bold text-slate-500 hover:text-rose-600 transition-colors flex items-center justify-center sm:justify-start gap-2" title="Выйти" aria-label="Выйти">
+                    <span class="hidden sm:inline">Выйти</span>
+                    <span class="icon-log-out text-lg sm:text-base"></span>
                 </a>
             </div>
         </header>

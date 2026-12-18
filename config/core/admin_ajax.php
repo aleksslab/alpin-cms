@@ -43,6 +43,53 @@ function handle_admin_ajax_actions(): void {
         exit;
     }
 
+    // --- ПРОВЕРКА ЗАНЯТОСТИ SLUG (ЯДРО) ---
+    // Страницы зовут `ajax=check_slug` при вводе ЧПУ. Свой файл при
+    // редактировании не считается занятым (slug совпадает с page_id).
+    if (isset($_GET['ajax']) && $_GET['ajax'] === 'check_slug') {
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, max-age=0');
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Метод не поддерживается']);
+            exit;
+        }
+
+        if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Ошибка безопасности: невалидный CSRF-токен.']);
+            exit;
+        }
+
+        $slug = trim((string)($_POST['slug'] ?? ''));
+        $pageId = trim((string)($_POST['page_id'] ?? ''));
+
+        if ($slug === '') {
+            echo json_encode(['available' => true, 'reason' => '', 'message' => '']);
+            exit;
+        }
+
+        if (!preg_match('/^[a-z0-9\-_]+$/', $slug)) {
+            echo json_encode([
+                'available' => false,
+                'reason' => 'invalid',
+                'message' => 'Только латиница, цифры, дефис и подчёркивание.',
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $busy = $slug !== $pageId
+            && file_exists(DATA_DIR . 'pages' . DIRECTORY_SEPARATOR . $slug . '.json');
+
+        echo json_encode([
+            'available' => !$busy,
+            'reason' => $busy ? 'busy' : '',
+            'message' => $busy ? 'Адрес уже занят другой страницей.' : '',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     // --- ПРОВОДНИК (GET/POST) ---
     // Обрабатывается плагином filemanager на admin_init.
 

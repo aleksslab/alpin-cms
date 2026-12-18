@@ -131,6 +131,13 @@ uasort($plugins, function($a, $b) {
 
 <!-- Мобильная версия -->
 <div class="mobile-only space-y-4">
+    <?php if (empty($plugins)): ?>
+        <div class="bg-white rounded-2xl border border-slate-100 p-8 text-center text-slate-400 shadow-sm">
+            <span class="icon-puzzle text-3xl block mb-3 text-slate-300"></span>
+            <p class="text-sm font-semibold text-slate-600">Плагины отсутствуют</p>
+            <p class="text-xs mt-1">Установите первый плагин, нажав кнопку выше.</p>
+        </div>
+    <?php else: ?>
     <?php foreach ($plugins as $id => $plugin): ?>
         <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
             <div class="flex items-start justify-between border-b border-slate-100 pb-3 mb-3">
@@ -177,6 +184,7 @@ uasort($plugins, function($a, $b) {
             </div>
         </div>
     <?php endforeach; ?>
+    <?php endif; ?>
 </div>
 
 <!-- Блок доступных для установки -->

@@ -888,6 +888,38 @@ $res = handleSaveSettings();
 
 ---
 
+### `handleExportSettings(): void`
+
+**Скачивает текущие настройки сайта** одним JSON-файлом (`data/settings.json`,
+`Content-Disposition: attachment`). Вызывается POST-полем `export_settings`;
+CSRF проверяется общим барьером `config/index.php`. Повреждённый
+`settings.json` не экспортируется — админ возвращается с ошибкой.
+
+---
+
+### `handleImportSettings(): array`
+
+**Восстанавливает настройки из загруженного JSON-файла**. Поля POST:
+`import_settings=1` и `settings_file` (multipart, до 1 МБ). Принимает только
+JSON-объект верхнего уровня (UTF-8, BOM допускается); проверяет HTML-поля
+`name`/`slogan`/`footer_copyright` и типы массиво-объектных полей (`theme`,
+`socials`, `minify_exceptions`, `config_sections_order`,
+`config_sections_hidden`, `log_settings`, `search`).
+
+**Последствия импорта:** `settings.json` заменяется целиком, вызываются
+`settings_before_save` и `settings_saved`, синхронизируется `css/custom.css`,
+при включении минификации создаются `.min`, сбрасывается кеш страниц.
+Данные вне `settings.json` (почта, настройки плагинов) не затрагиваются.
+
+---
+
+### `applyCustomCssFromSettings(array $settings): void`
+
+Записывает `custom_css` в `css/custom.css` или удаляет файл при пустом
+значении. Общий помощник для обычного сохранения и импорта настроек.
+
+---
+
 ### `handleSavePage(): array`
 
 **Сохраняет страницу** (**создание**/**редактирование**).

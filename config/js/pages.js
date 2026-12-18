@@ -25,6 +25,8 @@
     var pageForm = null;
     var slugManuallyEdited = false;
     var slugGenerated = false;
+    var slugStatusTimer = null;
+    var slugCheckRequest = 0;
 
     // ===== ЛОКАЛЬНАЯ ТРАНСЛИТЕРАЦИЯ (fallback без filemanager) =====
     // Серверный translit живёт в плагине filemanager, а на чистой установке
@@ -55,7 +57,10 @@
             .replace(/[\s_-]+/g, '-')
             .replace(/^-+|-+$/g, '');
 
-        if (slugInput) slugInput.value = slug;
+        if (slugInput) {
+            slugInput.value = slug;
+            slugInput.dispatchEvent(new Event('input', { bubbles: true }));
+        }
         if (slugPreview) slugPreview.textContent = '/' + slug;
         slugGenerated = true;
         return slug;
@@ -127,6 +132,100 @@
                     slugGenerated = false;
                 }
             });
+        }
+
+        initSlugAvailability();
+    }
+
+    // ===== ПРОВЕРКА ЗАНЯТОСТИ SLUG =====
+    // AJAX-запрос к ядру при вводе ЧПУ: показывает, что адрес занят.
+    // Своя страница (page_id) занятой не считается.
+    function initSlugAvailability() {
+        if (!slugInput) {
+            return;
+        }
+
+        var statusEl = document.querySelector('.js-slug-status');
+        var pageIdInput = document.querySelector('input[name="page_id"]');
+        var pageId = pageIdInput ? pageIdInput.value : '';
+
+        function setStatus(text, modifier) {
+            if (!statusEl) {
+                return;
+            }
+            statusEl.textContent = text || '';
+            statusEl.classList.remove('text-rose-500', 'text-amber-600', 'font-semibold');
+            if (modifier) {
+                statusEl.classList.add(modifier, 'font-semibold');
+            }
+        }
+
+        function checkSlug() {
+            var slug = slugInput.value.trim();
+            if (!slug) {
+                slugCheckRequest++;
+                setStatus('');
+                return;
+            }
+
+            var csrfInput = document.querySelector('input[name="csrf_token"]');
+            var csrfToken = csrfInput ? csrfInput.value : '';
+            var requestId = ++slugCheckRequest;
+
+            var formData = new FormData();
+            formData.append('slug', slug);
+            formData.append('page_id', pageId);
+            formData.append('csrf_token', csrfToken);
+
+            fetch('index.php?ajax=check_slug', {
+                method: 'POST',
+                body: formData
+            })
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
+                if (requestId !== slugCheckRequest) {
+                    return;
+                }
+                if (data && data.available) {
+                    setStatus('');
+                } else if (data && data.reason === 'busy') {
+                    setStatus(data.message || 'Адрес уже занят другой страницей.', 'text-rose-500');
+                } else if (data && data.reason === 'invalid') {
+                    setStatus(data.message || 'Недопустимые символы.', 'text-amber-600');
+                } else {
+                    setStatus('');
+                }
+            })
+            .catch(function() {
+                if (requestId === slugCheckRequest) {
+                    setStatus('');
+                }
+            });
+        }
+
+        slugInput.addEventListener('input', function() {
+            if (slugStatusTimer) {
+                window.clearTimeout(slugStatusTimer);
+                slugStatusTimer = null;
+            }
+            slugCheckRequest++;
+            setStatus('');
+            if (!this.value.trim()) {
+                return;
+            }
+            slugStatusTimer = window.setTimeout(checkSlug, 300);
+        });
+
+        slugInput.addEventListener('blur', function() {
+            if (slugStatusTimer) {
+                window.clearTimeout(slugStatusTimer);
+                slugStatusTimer = null;
+            }
+            checkSlug();
+        });
+
+        if (slugInput.value.trim()) {
+            checkSlug();
         }
     }
 
