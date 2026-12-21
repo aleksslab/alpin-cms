@@ -194,7 +194,7 @@ function setMainMenuId(?string $menuId): bool {
  */
 
 /**
- * Устанавливает flash-сообщение в сессию
+ * Добавляет flash-сообщение в очередь сессии
  *
  * @param string $message Текст сообщения
  * @param string $type Тип: success, error, warning, info
@@ -202,7 +202,11 @@ function setMainMenuId(?string $menuId): bool {
  * @return void
  */
 function setFlash(string $message, string $type = 'success', int $duration = 5): void {
-    $_SESSION['flash_message'] = [
+    if (!isset($_SESSION['flash_messages']) || !is_array($_SESSION['flash_messages'])) {
+        $_SESSION['flash_messages'] = [];
+    }
+
+    $_SESSION['flash_messages'][] = [
         'message' => $message,
         'type' => $type,
         'duration' => $duration
@@ -210,106 +214,107 @@ function setFlash(string $message, string $type = 'success', int $duration = 5):
 }
 
 /**
- * Получает flash-сообщение из сессии и удаляет его
+ * Получает очередное flash-сообщение из сессии и удаляет его из очереди
  *
  * @return array|null Массив с message, type, duration или null
  */
 function getFlash(): ?array {
-    if (empty($_SESSION['flash_message'])) {
+    if (empty($_SESSION['flash_messages']) || !is_array($_SESSION['flash_messages'])) {
+        unset($_SESSION['flash_messages']);
         return null;
     }
-    
-    $flash = $_SESSION['flash_message'];
-    unset($_SESSION['flash_message']);
-    
-    // Если flash-сообщение пришло как строка (старый формат) — конвертируем
-    if (is_string($flash)) {
-        return [
-            'message' => $flash,
-            'type' => 'success',
-            'duration' => 5
-        ];
+
+    $flash = array_shift($_SESSION['flash_messages']);
+    if (empty($_SESSION['flash_messages'])) {
+        unset($_SESSION['flash_messages']);
     }
-    
-    // Если массив, но без обязательных полей — дополняем
-    if (is_array($flash)) {
-        return [
-            'message' => $flash['message'] ?? '',
-            'type' => $flash['type'] ?? 'success',
-            'duration' => $flash['duration'] ?? 5
-        ];
+
+    if (!is_array($flash)) {
+        return null;
     }
-    
-    return null;
+
+    return [
+        'message' => (string)($flash['message'] ?? ''),
+        'type' => (string)($flash['type'] ?? 'success'),
+        'duration' => intval($flash['duration'] ?? 5)
+    ];
 }
 
 /**
- * Рендерит flash-сообщение (тост)
+ * Рендерит общий контейнер тостов, все flash-сообщения и клиентский API
  *
- * @return string HTML-код тоста или пустая строка
+ * @return string HTML-код контейнера с тостами и скриптом
  */
 function renderFlash(): string {
-    $flash = getFlash();
-    
-    if (!$flash) {
+    static $rendered = false;
+
+    if ($rendered) {
         return '';
     }
-    
-    $type = $flash['type'] ?? 'success';
-    $duration = intval($flash['duration'] ?? 5);
-    
+    $rendered = true;
+
     $typeClasses = [
         'success' => 'text-emerald-800 bg-emerald-50 border-emerald-100',
         'error'   => 'text-rose-800 bg-rose-50 border-rose-100',
         'warning' => 'text-amber-800 bg-amber-50 border-amber-100',
         'info'    => 'text-blue-800 bg-blue-50 border-blue-100'
     ];
-    
+
     $iconClasses = [
         'success' => 'icon-circle-check',
         'error'   => 'icon-circle-x',
         'warning' => 'icon-circle-alert',
         'info'    => 'icon-info'
     ];
-    
-    $typeClass = $typeClasses[$type] ?? $typeClasses['success'];
-    $iconClass = $iconClasses[$type] ?? $iconClasses['success'];
-    
-    $isAutoClose = $duration > 0;
-    $toastId = 'toast-' . uniqid();
-    
-    $html = '<div id="' . $toastId . '" 
-         class="fixed top-24 left-4 right-4 md:left-auto md:right-6 z-[9999] max-w-full md:max-w-md bg-white border rounded-xl shadow-xl p-5 animate-slide-in ' . $typeClass . '"
+
+    $toasts = '';
+
+    while ($flash = getFlash()) {
+        $type = $flash['type'] ?? 'success';
+        $duration = intval($flash['duration'] ?? 5);
+        $isAutoClose = $duration > 0;
+
+        $typeClass = $typeClasses[$type] ?? $typeClasses['success'];
+        $iconClass = $iconClasses[$type] ?? $iconClasses['success'];
+        $toastId = 'toast-' . uniqid();
+
+        $toasts .= '<div id="' . $toastId . '" role="status"
+         class="pointer-events-auto bg-white border rounded-xl shadow-xl p-5 animate-slide-in ' . $typeClass . '"
+         data-toast-item="1"
          data-duration="' . $duration . '"
          data-autoclose="' . ($isAutoClose ? 'true' : 'false') . '">';
-    
-    $html .= '<div class="flex items-center gap-4">';  // items-center вместо items-start
-    $html .= '<div class="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center bg-white/50">';
-    $html .= '<span class="' . $iconClass . ' !text-4xl"></span>';  // text-xl → text-2xl
-    $html .= '</div>';
-    $html .= '<div class="flex-1 min-w-0">';
-    $html .= '<p class="text-sm font-medium">' . e($flash['message']) . '</p>';
-    $html .= '</div>';
-    $html .= '<button type="button" onclick="closeToast(this)" class="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-current/50 hover:text-current/80 hover:bg-white/20 transition-colors cursor-pointer">';
-    $html .= '<span class="icon-x text-lg"></span>';
-    $html .= '</button>';
-    $html .= '</div>';
-    
-    if ($isAutoClose) {
-        $html .= '<div class="mt-3 w-full h-1 bg-white/30 rounded-full overflow-hidden">';
-        $html .= '<div class="toast-progress h-full rounded-full bg-current/50" style="width: 100%;"></div>';
-        $html .= '</div>';
+
+        $toasts .= '<div class="flex items-center gap-4">';
+        $toasts .= '<div class="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center bg-white/50">';
+        $toasts .= '<span class="' . $iconClass . ' !text-4xl"></span>';
+        $toasts .= '</div>';
+        $toasts .= '<div class="flex-1 min-w-0">';
+        $toasts .= '<p class="text-sm font-medium">' . e($flash['message']) . '</p>';
+        $toasts .= '</div>';
+        $toasts .= '<button type="button" data-toast-close="1" aria-label="Закрыть уведомление" class="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-current opacity-50 hover:opacity-80 hover:bg-white/20 transition-all cursor-pointer">';
+        $toasts .= '<span class="icon-x text-lg"></span>';
+        $toasts .= '</button>';
+        $toasts .= '</div>';
+
+        if ($isAutoClose) {
+            $toasts .= '<div class="mt-3 w-full h-1 bg-white/30 rounded-full overflow-hidden">';
+            $toasts .= '<div class="toast-progress h-full rounded-full" style="width: 100%;"></div>';
+            $toasts .= '</div>';
+        }
+
+        $toasts .= '</div>';
     }
-    
+
+    $html = '<div id="js-toast-container" class="fixed top-24 right-4 md:right-6 z-[9999] flex flex-col gap-3 w-[calc(100%_-_2rem)] max-w-md pointer-events-none" aria-live="polite" aria-atomic="false">';
+    $html .= $toasts;
     $html .= '</div>';
-    
     $html .= getToastScript();
-    
+
     return $html;
 }
 
 /**
- * Возвращает скрипт и стили для тостов (только один раз).
+ * Возвращает скрипт и стили общего стека тостов (только один раз).
  *
  * @param bool $force Вывести повторно, даже если уже выводили
  * @return string HTML/JS или пустая строка при повторном вызове
@@ -320,65 +325,186 @@ function getToastScript(bool $force = false): string {
         return '';
     }
     $loaded = true;
-    
-    return '<script>
+
+    return <<<'HTML'
+<style>
+    @keyframes toastProgress {
+        from { width: 100%; }
+        to { width: 0%; }
+    }
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateX(100px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+    .animate-slide-in {
+        animation: slideIn 0.3s ease forwards;
+    }
+    .toast-progress {
+        background-color: currentColor;
+        opacity: 0.5;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .animate-slide-in {
+            animation: none;
+        }
+        .toast-progress {
+            animation: none !important;
+        }
+    }
+</style>
+<script>
     (function() {
         "use strict";
-        
-        function closeToast(btn) {
-            var toast = btn ? btn.closest(".fixed.top-24") : null;
-            if (!toast) {
-                toast = document.querySelector(".fixed.top-24");
-            }
-            if (toast) {
-                toast.style.transition = "all 0.3s ease";
-                toast.style.opacity = "0";
-                toast.style.transform = "translateX(100px)";
-                setTimeout(function() {
-                    if (toast && toast.parentNode) {
-                        toast.remove();
-                    }
-                }, 300);
-            }
+
+        if (window.AlpinToast) {
+            return;
         }
-        window.closeToast = closeToast;
-        
-        // Автозакрытие
-        document.querySelectorAll("[data-autoclose=\"true\"]").forEach(function(toast) {
-            var duration = parseInt(toast.getAttribute("data-duration")) || 5;
+
+        var typeClasses = {
+            success: "text-emerald-800 bg-emerald-50 border-emerald-100",
+            error:   "text-rose-800 bg-rose-50 border-rose-100",
+            warning: "text-amber-800 bg-amber-50 border-amber-100",
+            info:    "text-blue-800 bg-blue-50 border-blue-100"
+        };
+
+        var iconClasses = {
+            success: "icon-circle-check",
+            error:   "icon-circle-x",
+            warning: "icon-circle-alert",
+            info:    "icon-info"
+        };
+
+        function getContainer() {
+            var container = document.getElementById("js-toast-container");
+            if (container) {
+                return container;
+            }
+
+            container = document.createElement("div");
+            container.id = "js-toast-container";
+            container.className = "fixed top-24 right-4 md:right-6 z-[9999] flex flex-col gap-3 w-[calc(100%_-_2rem)] max-w-md pointer-events-none";
+            container.setAttribute("aria-live", "polite");
+            container.setAttribute("aria-atomic", "false");
+            document.body.appendChild(container);
+
+            return container;
+        }
+
+        function scheduleAutoClose(toast, duration) {
+            if (!toast || !(duration > 0)) {
+                return;
+            }
+
             var progressBar = toast.querySelector(".toast-progress");
-            
-            // Запускаем анимацию прогресс-бара
             if (progressBar) {
                 progressBar.style.animation = "toastProgress " + duration + "s linear forwards";
             }
-            
-            // Закрываем через duration секунд
-            setTimeout(function() {
-                closeToast(null);
+
+            toast._alpinToastTimer = window.setTimeout(function() {
+                closeToast(toast);
             }, duration * 1000);
+        }
+
+        function closeToast(target) {
+            if (!target) {
+                return;
+            }
+
+            var toast = target.nodeType === 1 && target.matches && target.matches("[data-toast-item]")
+                ? target
+                : (target.closest ? target.closest("[data-toast-item]") : null);
+
+            if (!toast || toast._alpinToastClosing) {
+                return;
+            }
+
+            toast._alpinToastClosing = true;
+            if (toast._alpinToastTimer) {
+                window.clearTimeout(toast._alpinToastTimer);
+                toast._alpinToastTimer = null;
+            }
+
+            toast.style.transition = "all 0.3s ease";
+            toast.style.opacity = "0";
+            toast.style.transform = "translateX(100px)";
+
+            window.setTimeout(function() {
+                if (toast.parentNode) {
+                    toast.parentNode.removeChild(toast);
+                }
+            }, 300);
+        }
+
+        function showToast(message, type, duration) {
+            type = type || "success";
+            duration = (duration === undefined || duration === null || duration === "") ? 5 : Number(duration);
+            if (!isFinite(duration)) {
+                duration = 5;
+            }
+
+            var typeClass = typeClasses[type] || typeClasses.success;
+            var iconClass = iconClasses[type] || iconClasses.success;
+
+            var toast = document.createElement("div");
+            toast.setAttribute("role", "status");
+            toast.setAttribute("data-toast-item", "1");
+            toast.setAttribute("data-duration", String(duration));
+            toast.setAttribute("data-autoclose", duration > 0 ? "true" : "false");
+            toast.className = "pointer-events-auto bg-white border rounded-xl shadow-xl p-5 animate-slide-in " + typeClass;
+
+            toast.innerHTML = '<div class="flex items-center gap-4">'
+                + '<div class="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center bg-white/50">'
+                + '<span class="' + iconClass + ' !text-4xl"></span>'
+                + '</div>'
+                + '<div class="flex-1 min-w-0"><p class="text-sm font-medium"></p></div>'
+                + '<button type="button" data-toast-close="1" aria-label="Закрыть уведомление" class="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-current opacity-50 hover:opacity-80 hover:bg-white/20 transition-all cursor-pointer">'
+                + '<span class="icon-x text-lg"></span>'
+                + '</button>'
+                + '</div>';
+
+            if (duration > 0) {
+                toast.innerHTML += '<div class="mt-3 w-full h-1 bg-white/30 rounded-full overflow-hidden">'
+                    + '<div class="toast-progress h-full rounded-full" style="width: 100%;"></div>'
+                    + '</div>';
+            }
+
+            toast.querySelector("p").textContent = message === null || message === undefined ? "" : String(message);
+            getContainer().appendChild(toast);
+            scheduleAutoClose(toast, duration);
+
+            return toast;
+        }
+
+        document.addEventListener("click", function(event) {
+            var closeButton = event.target && event.target.closest
+                ? event.target.closest("[data-toast-close]")
+                : null;
+            if (!closeButton) {
+                return;
+            }
+            event.preventDefault();
+            closeToast(closeButton);
         });
+
+        document.querySelectorAll("[data-toast-item][data-autoclose=\"true\"]").forEach(function(toast) {
+            var duration = parseInt(toast.getAttribute("data-duration"), 10);
+            scheduleAutoClose(toast, duration > 0 ? duration : 5);
+        });
+
+        window.AlpinToast = {
+            show: showToast,
+            close: closeToast
+        };
+        window.closeToast = closeToast;
     })();
-    </script>
-    <style>
-        @keyframes toastProgress {
-            from { width: 100%; }
-            to { width: 0%; }
-        }
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateX(100px);
-            }
-            to {
-                opacity: 1;
-                transform: translateX(0);
-            }
-        }
-        .animate-slide-in {
-            animation: slideIn 0.3s ease forwards;
-        }
-    </style>';
+</script>
+HTML;
 }
 
 /**

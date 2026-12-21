@@ -79,12 +79,24 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
         <?php endif; ?>
 
         <a href="?tab=pages&amp;action=create"
+           id="js-pages-create-top"
            class="flex-1 lg:flex-initial lg:w-[140px] px-4 py-3 bg-[var(--primary-color)] text-white font-bold rounded-xl hover:bg-[var(--primary-dark)] transition-all shadow-lg shadow-[var(--primary-color)]/20 flex items-center justify-center gap-2 text-sm whitespace-nowrap">
             <span class="icon-plus text-base"></span>
             <span>Создать</span>
         </a>
     </div>
 </div>
+
+<a href="?tab=pages&amp;action=create"
+   id="js-pages-create-fab"
+   class="hidden fixed right-4 md:right-6 z-40 w-14 h-14 rounded-full bg-[var(--primary-color)] text-white shadow-xl shadow-[var(--primary-color)]/30 flex items-center justify-center hover:bg-[var(--primary-dark)] transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--primary-color)]/30"
+   style="bottom: calc(1.5rem + env(safe-area-inset-bottom));"
+   aria-label="Создать страницу"
+   aria-hidden="true"
+   tabindex="-1"
+   title="Создать страницу">
+    <span class="icon-plus text-2xl"></span>
+</a>
 
 <?php echo renderFlash(); ?>
 
@@ -623,6 +635,41 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
             showCopied();
         }
     });
+
+    // Плавающая кнопка «+»: появляется, когда верхняя кнопка «Создать»
+    // уехала за пределы экрана, и прячется при возврате наверх.
+    var topCreateButton = document.getElementById('js-pages-create-top');
+    var createFab = document.getElementById('js-pages-create-fab');
+
+    function setCreateFabVisible(visible) {
+        if (!createFab) {
+            return;
+        }
+        createFab.classList.toggle('hidden', !visible);
+        createFab.setAttribute('aria-hidden', visible ? 'false' : 'true');
+        createFab.tabIndex = visible ? 0 : -1;
+    }
+
+    function updateCreateFabFromScroll() {
+        if (!topCreateButton) {
+            return;
+        }
+        var rect = topCreateButton.getBoundingClientRect();
+        setCreateFabVisible(rect.bottom < 0);
+    }
+
+    if (topCreateButton && createFab) {
+        if ('IntersectionObserver' in window) {
+            var createFabObserver = new IntersectionObserver(function (entries) {
+                setCreateFabVisible(!entries[0].isIntersecting);
+            }, { threshold: 0 });
+            createFabObserver.observe(topCreateButton);
+        } else {
+            window.addEventListener('scroll', updateCreateFabFromScroll, { passive: true });
+            window.addEventListener('resize', updateCreateFabFromScroll);
+            updateCreateFabFromScroll();
+        }
+    }
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', updateBulkBar);

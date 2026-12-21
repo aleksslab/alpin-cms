@@ -284,6 +284,12 @@
             "sha256": "28bbe00bac37bb3a2331349f7858f29fa14983974917bf4f278ea73e72efced5",
             "versions": [
                 {
+                    "version": "1.0.9",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_backups-1.0.9.zip",
+                    "sha256": "b3f75a83c57c39a39c255d211deaa7f37de2ac0cb431dd9c60561fec4b7749e8",
+                    "min_core": "2.7.0"
+                },
+                {
                     "version": "1.0.8",
                     "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_backups-1.0.8.zip",
                     "sha256": "0eabb3de21364bc93e0019ba6dc827e4052a443843f95417f47074925e236cfb",
@@ -345,9 +351,9 @@
             "type": "plugin",
             "name": "Проводник (Файлы)",
             "description": "Файловый менеджер: структура проекта, загрузка медиа, правка кода, CHMOD.",
-            "version": "1.1.0",
+            "version": "1.1.1",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_filemanager.zip",
-            "sha256": "c5619bd3f64607835332671f5cd6f7fa0b2c9f9c68bee4c089c0803e05b7b7b8"
+            "sha256": "03dd622219c7d99da793482893ff665609c476ef7c594c854eeefba6d6079571"
         },
         "history": {
             "type": "plugin",
