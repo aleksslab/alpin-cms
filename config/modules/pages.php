@@ -39,9 +39,37 @@ if (mb_strlen($searchQuery) > 100) {
     $searchQuery = mb_substr($searchQuery, 0, 100);
 }
 
+// Сортировка: параметр в адресе важнее сохранённого выбора.
+// Копия выбора в cookie нужна, чтобы PHP отрисовал список сразу в нужном порядке.
+$allowedSorts = ['date', 'title', 'status'];
+$explicitSort = (isset($_GET['sort']) && is_string($_GET['sort']) && in_array($_GET['sort'], $allowedSorts, true))
+    ? $_GET['sort']
+    : '';
+$cookieSort = (isset($_COOKIE['alpin_pages_sort']) && is_string($_COOKIE['alpin_pages_sort']) && in_array($_COOKIE['alpin_pages_sort'], $allowedSorts, true))
+    ? $_COOKIE['alpin_pages_sort']
+    : '';
+$sort = $explicitSort !== '' ? $explicitSort : ($cookieSort !== '' ? $cookieSort : 'date');
+
+$allowedSortOrders = ['asc', 'desc'];
+$explicitOrder = (isset($_GET['dir']) && is_string($_GET['dir']) && in_array($_GET['dir'], $allowedSortOrders, true))
+    ? $_GET['dir']
+    : '';
+$cookieOrder = (isset($_COOKIE['alpin_pages_sort_dir']) && is_string($_COOKIE['alpin_pages_sort_dir']) && in_array($_COOKIE['alpin_pages_sort_dir'], $allowedSortOrders, true))
+    ? $_COOKIE['alpin_pages_sort_dir']
+    : '';
+$defaultSortOrder = ($sort === 'date') ? 'desc' : 'asc';
+$sortOrder = $defaultSortOrder;
+if ($explicitOrder !== '') {
+    $sortOrder = $explicitOrder;
+} elseif ($cookieOrder !== '' && ($explicitSort === '' || $explicitSort === $cookieSort)) {
+    $sortOrder = $cookieOrder;
+}
+$sortIsCustom = ($sort !== 'date' || $sortOrder !== 'desc');
+$orderIsCustom = ($sortOrder !== $defaultSortOrder);
+
 $statusCounts = getPagesStatusCounts();
 
-$paginated = getPagesListPaginated($currentPage, $perPage, $statusFilter, $searchQuery);
+$paginated = getPagesListPaginated($currentPage, $perPage, $statusFilter, $searchQuery, $sort, $sortOrder);
 $pagesList = $paginated['pages'];
 $totalPages = $paginated['totalPages'];
 $totalPagesCount = $paginated['total'];
@@ -49,12 +77,14 @@ $currentPage = $paginated['page'];
 $trashEnabled = isTrashEnabled();
 
 // Ссылка на список с сохранением фильтров
-$listUrl = function (array $overrides = []) use ($statusFilter, $searchQuery, $perPage): string {
+$listUrl = function (array $overrides = []) use ($statusFilter, $searchQuery, $perPage, $sort, $sortOrder, $defaultSortOrder): string {
     $params = array_merge([
         'tab'      => 'pages',
         'status'   => $statusFilter,
         'q'        => $searchQuery,
         'per_page' => $perPage,
+        'sort'     => ($sort === 'date' && $sortOrder === 'desc') ? '' : $sort,
+        'dir'      => ($sortOrder === $defaultSortOrder) ? '' : $sortOrder,
     ], $overrides);
 
     $params = array_filter($params, function ($value) {
@@ -107,6 +137,12 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
         <?php if ($statusFilter !== ''): ?>
             <input type="hidden" name="status" value="<?php echo e($statusFilter); ?>">
         <?php endif; ?>
+        <?php if ($sortIsCustom): ?>
+            <input type="hidden" name="sort" value="<?php echo e($sort); ?>">
+        <?php endif; ?>
+        <?php if ($orderIsCustom): ?>
+            <input type="hidden" name="dir" value="<?php echo e($sortOrder); ?>">
+        <?php endif; ?>
         <input type="hidden" name="per_page" value="<?php echo (int)$perPage; ?>">
 
         <div class="relative flex-1">
@@ -138,19 +174,48 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
         'archived'  => ['label' => 'Сняты',          'count' => $statusCounts['archived']],
     ];
     ?>
-    <div class="flex flex-wrap items-center gap-1.5">
-        <?php foreach ($statusChips as $chipStatus => $chip): ?>
-            <?php $isActiveChip = ($statusFilter === $chipStatus); ?>
-            <a href="<?php echo e($listUrl(['status' => $chipStatus, 'page' => 1])); ?>"
-               class="px-3 py-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 <?php echo $isActiveChip
-                   ? 'bg-[var(--primary-color)] text-white border-[var(--primary-color)]'
-                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'; ?>">
-                <?php echo e($chip['label']); ?>
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full <?php echo $isActiveChip ? 'bg-white/20' : 'bg-slate-100 text-slate-500'; ?>">
-                    <?php echo (int)$chip['count']; ?>
-                </span>
-            </a>
-        <?php endforeach; ?>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+            <?php foreach ($statusChips as $chipStatus => $chip): ?>
+                <?php $isActiveChip = ($statusFilter === $chipStatus); ?>
+                <a href="<?php echo e($listUrl(['status' => $chipStatus, 'page' => 1])); ?>"
+                   class="px-3 py-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 <?php echo $isActiveChip
+                       ? 'bg-[var(--primary-color)] text-white border-[var(--primary-color)]'
+                       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'; ?>">
+                    <?php echo e($chip['label']); ?>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded-full <?php echo $isActiveChip ? 'bg-white/20' : 'bg-slate-100 text-slate-500'; ?>">
+                        <?php echo (int)$chip['count']; ?>
+                    </span>
+                </a>
+            <?php endforeach; ?>
+        </div>
+
+        <form method="GET" action="index.php" id="js-pages-sort-form" class="flex items-center gap-2">
+            <input type="hidden" name="tab" value="pages">
+            <?php if ($statusFilter !== ''): ?>
+                <input type="hidden" name="status" value="<?php echo e($statusFilter); ?>">
+            <?php endif; ?>
+            <?php if ($searchQuery !== ''): ?>
+                <input type="hidden" name="q" value="<?php echo e($searchQuery); ?>">
+            <?php endif; ?>
+            <input type="hidden" name="per_page" value="<?php echo (int)$perPage; ?>">
+            <input type="hidden" name="dir" id="js-pages-sort-dir-value" value="<?php echo e($sortOrder); ?>">
+
+            <span id="js-pages-sort-dir" role="button" tabindex="0"
+                  class="<?php echo $sortOrder === 'asc' ? 'icon-arrow-up' : 'icon-arrow-down'; ?> text-sm text-slate-500 hover:text-slate-800 cursor-pointer transition-all"
+                  title="Направление сортировки: <?php echo $sortOrder === 'asc' ? 'по возрастанию' : 'по убыванию'; ?>. Нажмите, чтобы изменить"
+                  aria-label="Изменить направление сортировки"></span>
+
+            <label class="flex items-center gap-2 text-xs text-slate-500 cursor-pointer">
+                <span class="sr-only sm:not-sr-only">Сортировка:</span>
+                <select name="sort" id="js-pages-sort" aria-label="Сортировка страниц"
+                        class="px-2 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-[var(--primary-color)] cursor-pointer">
+                    <option value="date"<?php echo $sort === 'date' ? ' selected' : ''; ?>>По дате изменения</option>
+                    <option value="title"<?php echo $sort === 'title' ? ' selected' : ''; ?>>По заголовку</option>
+                    <option value="status"<?php echo $sort === 'status' ? ' selected' : ''; ?>>По статусу</option>
+                </select>
+            </label>
+        </form>
     </div>
 </div>
 
@@ -161,6 +226,8 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
     <input type="hidden" name="bulk_action" id="bulk-pages-action" value="">
     <input type="hidden" name="redirect_status" value="<?php echo e($statusFilter); ?>">
     <input type="hidden" name="redirect_q" value="<?php echo e($searchQuery); ?>">
+    <input type="hidden" name="redirect_sort" value="<?php echo e($sort); ?>">
+    <input type="hidden" name="redirect_dir" value="<?php echo e($sortOrder); ?>">
 
     <div id="bulk-pages-bar" class="hidden mb-4 flex flex-wrap items-center justify-between gap-3 p-3 bg-slate-800 text-white rounded-2xl shadow-lg">
         <div class="text-sm">
@@ -433,6 +500,12 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                 <?php if ($searchQuery !== ''): ?>
                     <input type="hidden" name="q" value="<?php echo e($searchQuery); ?>">
                 <?php endif; ?>
+                <?php if ($sortIsCustom): ?>
+                    <input type="hidden" name="sort" value="<?php echo e($sort); ?>">
+                <?php endif; ?>
+                <?php if ($orderIsCustom): ?>
+                    <input type="hidden" name="dir" value="<?php echo e($sortOrder); ?>">
+                <?php endif; ?>
 
                 <label class="flex items-center gap-2 cursor-pointer">
                     <span>Показывать:</span>
@@ -671,9 +744,211 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
         }
     }
 
+    // Сортировка списка страниц: выбор и направление хранятся в localStorage
+    // и дублируются cookie, чтобы PHP сразу отрисовал список в нужном порядке.
+    var PAGES_SORT_STORAGE_KEY = 'alpin_pages_sort';
+    var PAGES_SORT_DIR_STORAGE_KEY = 'alpin_pages_sort_dir';
+    var PAGES_SORT_COOKIE = 'alpin_pages_sort';
+    var PAGES_SORT_DIR_COOKIE = 'alpin_pages_sort_dir';
+    var PAGES_ALLOWED_SORTS = ['date', 'title', 'status'];
+    var PAGES_ALLOWED_ORDERS = ['asc', 'desc'];
+    var pagesSortSelect = document.getElementById('js-pages-sort');
+    var pagesSortForm = document.getElementById('js-pages-sort-form');
+    var pagesSortDirInput = document.getElementById('js-pages-sort-dir-value');
+    var pagesSortDirToggle = document.getElementById('js-pages-sort-dir');
+
+    function isAllowedPagesSort(value) {
+        return PAGES_ALLOWED_SORTS.indexOf(value) !== -1;
+    }
+
+    function isAllowedPagesSortOrder(value) {
+        return PAGES_ALLOWED_ORDERS.indexOf(value) !== -1;
+    }
+
+    function defaultPagesSortOrder(sort) {
+        return sort === 'date' ? 'desc' : 'asc';
+    }
+
+    function readPagesCookie(name) {
+        var parts = document.cookie ? document.cookie.split(';') : [];
+        for (var i = 0; i < parts.length; i++) {
+            var pair = parts[i].trim().split('=');
+            if (pair[0] !== name) {
+                continue;
+            }
+            var value = pair.slice(1).join('=');
+            try {
+                return decodeURIComponent(value);
+            } catch (e) {
+                return value;
+            }
+        }
+        return '';
+    }
+
+    function writePagesCookie(name, value) {
+        var path = window.location.pathname.replace(/[^/]*$/, '') || '/';
+        var cookie = name + '=' + encodeURIComponent(value)
+            + '; path=' + path + '; max-age=31536000; SameSite=Lax';
+        if (window.location.protocol === 'https:') {
+            cookie += '; Secure';
+        }
+        document.cookie = cookie;
+    }
+
+    function readStoredPagesSort() {
+        var sort = '';
+        var dir = '';
+
+        try {
+            var storedSort = window.localStorage.getItem(PAGES_SORT_STORAGE_KEY);
+            var storedDir = window.localStorage.getItem(PAGES_SORT_DIR_STORAGE_KEY);
+            if (isAllowedPagesSort(storedSort)) {
+                sort = storedSort;
+            }
+            if (isAllowedPagesSortOrder(storedDir)) {
+                dir = storedDir;
+            }
+        } catch (e) {
+            // localStorage может быть недоступен — используем cookie
+        }
+
+        if (!sort) {
+            var cookieSort = readPagesCookie(PAGES_SORT_COOKIE);
+            if (isAllowedPagesSort(cookieSort)) {
+                sort = cookieSort;
+            }
+        }
+        if (!dir) {
+            var cookieDir = readPagesCookie(PAGES_SORT_DIR_COOKIE);
+            if (isAllowedPagesSortOrder(cookieDir)) {
+                dir = cookieDir;
+            }
+        }
+
+        if (!sort) {
+            return null;
+        }
+        if (!dir) {
+            dir = defaultPagesSortOrder(sort);
+        }
+        return { sort: sort, dir: dir };
+    }
+
+    function persistPagesSort(sort, dir) {
+        if (!isAllowedPagesSort(sort)) {
+            return;
+        }
+        if (!isAllowedPagesSortOrder(dir)) {
+            dir = defaultPagesSortOrder(sort);
+        }
+        try {
+            window.localStorage.setItem(PAGES_SORT_STORAGE_KEY, sort);
+            window.localStorage.setItem(PAGES_SORT_DIR_STORAGE_KEY, dir);
+        } catch (e) {
+            // Приватный режим или переполненное хранилище — не мешаем работе
+        }
+        writePagesCookie(PAGES_SORT_COOKIE, sort);
+        writePagesCookie(PAGES_SORT_DIR_COOKIE, dir);
+    }
+
+    function updatePagesSortDirUi(dir) {
+        var isAsc = dir === 'asc';
+        if (pagesSortDirToggle) {
+            pagesSortDirToggle.classList.toggle('icon-arrow-up', isAsc);
+            pagesSortDirToggle.classList.toggle('icon-arrow-down', !isAsc);
+            var tip = 'Направление сортировки: ' + (isAsc ? 'по возрастанию' : 'по убыванию')
+                + '. Нажмите, чтобы изменить';
+            pagesSortDirToggle.title = tip;
+            pagesSortDirToggle.setAttribute('aria-label', tip);
+        }
+    }
+
+    function initPagesSort() {
+        if (!pagesSortSelect) {
+            return;
+        }
+
+        var currentSort = isAllowedPagesSort(pagesSortSelect.value) ? pagesSortSelect.value : 'date';
+        var currentDir = (pagesSortDirInput && isAllowedPagesSortOrder(pagesSortDirInput.value))
+            ? pagesSortDirInput.value
+            : defaultPagesSortOrder(currentSort);
+
+        if (pagesSortDirInput) {
+            pagesSortDirInput.value = currentDir;
+        }
+        updatePagesSortDirUi(currentDir);
+
+        var hasExplicitSort = /[?&]sort=/.test(window.location.search);
+        var hasExplicitDir = /[?&]dir=/.test(window.location.search);
+
+        if (hasExplicitSort || hasExplicitDir) {
+            persistPagesSort(currentSort, currentDir);
+        } else {
+            var stored = readStoredPagesSort();
+            if (stored && (stored.sort !== currentSort || stored.dir !== currentDir)) {
+                pagesSortSelect.value = stored.sort;
+                if (pagesSortDirInput) {
+                    pagesSortDirInput.value = stored.dir;
+                }
+                updatePagesSortDirUi(stored.dir);
+                persistPagesSort(stored.sort, stored.dir);
+                if (pagesSortForm) {
+                    pagesSortForm.submit();
+                    return;
+                }
+            } else if (stored) {
+                persistPagesSort(currentSort, currentDir);
+            }
+        }
+
+        pagesSortSelect.addEventListener('change', function () {
+            var value = isAllowedPagesSort(pagesSortSelect.value) ? pagesSortSelect.value : 'date';
+            var dir = defaultPagesSortOrder(value);
+            if (pagesSortDirInput) {
+                pagesSortDirInput.value = dir;
+            }
+            updatePagesSortDirUi(dir);
+            persistPagesSort(value, dir);
+            if (pagesSortForm) {
+                pagesSortForm.submit();
+            }
+        });
+
+        if (pagesSortDirToggle) {
+            var togglePagesSortDir = function () {
+                var sort = isAllowedPagesSort(pagesSortSelect.value) ? pagesSortSelect.value : 'date';
+                var dir = (pagesSortDirInput && isAllowedPagesSortOrder(pagesSortDirInput.value))
+                    ? pagesSortDirInput.value
+                    : defaultPagesSortOrder(sort);
+                var nextDir = dir === 'asc' ? 'desc' : 'asc';
+                if (pagesSortDirInput) {
+                    pagesSortDirInput.value = nextDir;
+                }
+                updatePagesSortDirUi(nextDir);
+                persistPagesSort(sort, nextDir);
+                if (pagesSortForm) {
+                    pagesSortForm.submit();
+                }
+            };
+
+            pagesSortDirToggle.addEventListener('click', togglePagesSortDir);
+            pagesSortDirToggle.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    togglePagesSortDir();
+                }
+            });
+        }
+    }
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', updateBulkBar);
+        document.addEventListener('DOMContentLoaded', function () {
+            initPagesSort();
+            updateBulkBar();
+        });
     } else {
+        initPagesSort();
         updateBulkBar();
     }
 })();

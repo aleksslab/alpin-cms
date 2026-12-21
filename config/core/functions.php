@@ -596,9 +596,11 @@ function getPagesList(): array {
  * @param int    $perPage   Количество на страницу
  * @param string $status    Фильтр по статусу: draft, scheduled, published, archived
  * @param string $search    Поиск по заголовку, slug и ID
+ * @param string $sort      Сортировка: date (по дате изменения), title (по заголовку), status (по статусу)
+ * @param string $order     Направление: asc или desc; пусто — по дате desc, остальные asc
  * @return array ['pages' => [...], 'total' => int, 'page' => int, 'totalPages' => int]
  */
-function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status = '', string $search = ''): array {
+function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status = '', string $search = '', string $sort = 'date', string $order = ''): array {
     $pagesDir = DATA_DIR . 'pages/';
     if (!is_dir($pagesDir)) {
         return ['pages' => [], 'total' => 0, 'page' => 1, 'totalPages' => 0];
@@ -606,6 +608,14 @@ function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status 
 
     $allowedStatuses = ['draft', 'scheduled', 'published', 'archived'];
     $status = in_array($status, $allowedStatuses, true) ? $status : '';
+
+    $allowedSorts = ['date', 'title', 'status'];
+    $sort = in_array($sort, $allowedSorts, true) ? $sort : 'date';
+
+    $allowedOrders = ['asc', 'desc'];
+    if (!in_array($order, $allowedOrders, true)) {
+        $order = ($sort === 'date') ? 'desc' : 'asc';
+    }
 
     $search = trim($search);
     if (mb_strlen($search) > 100) {
@@ -653,12 +663,44 @@ function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status 
 
     $total = count($filtered);
 
-    // Сортировка: сначала по дате изменения (свежие сверху)
-    usort($filtered, function($a, $b) {
-        if ($a['mtime'] === $b['mtime']) {
-            return 0;
+    // Сортировка. По умолчанию: дата — свежие сверху (desc), заголовок — А→Я (asc),
+    // статус — опубликованные → запланированные → черновики → снятые (asc).
+    $statusOrder = [
+        'published' => 0,
+        'scheduled' => 1,
+        'draft'     => 2,
+        'archived'  => 3,
+    ];
+    $direction = ($order === 'asc') ? 1 : -1;
+
+    usort($filtered, function($a, $b) use ($sort, $statusOrder, $direction) {
+        if ($sort === 'title') {
+            $titleA = mb_strtolower((string)($a['data']['title'] ?? $a['data']['id'] ?? ''));
+            $titleB = mb_strtolower((string)($b['data']['title'] ?? $b['data']['id'] ?? ''));
+            $cmp = strcmp($titleA, $titleB);
+            if ($cmp !== 0) {
+                return $cmp * $direction;
+            }
+        } elseif ($sort === 'status') {
+            $statusA = (string)($a['data']['status'] ?? 'draft');
+            $statusB = (string)($b['data']['status'] ?? 'draft');
+            $rankA = $statusOrder[$statusA] ?? 99;
+            $rankB = $statusOrder[$statusB] ?? 99;
+            if ($rankA !== $rankB) {
+                return (($rankA < $rankB) ? -1 : 1) * $direction;
+            }
         }
-        return ($b['mtime'] < $a['mtime']) ? -1 : 1;
+
+        if ($a['mtime'] !== $b['mtime']) {
+            if ($sort === 'date') {
+                return (($a['mtime'] < $b['mtime']) ? -1 : 1) * $direction;
+            }
+            // Внутри равных заголовков/статусов — свежие сверху.
+            return ($b['mtime'] < $a['mtime']) ? -1 : 1;
+        }
+
+        $idCmp = strcmp((string)($a['data']['id'] ?? ''), (string)($b['data']['id'] ?? ''));
+        return ($sort === 'date') ? $idCmp * $direction : $idCmp;
     });
 
     // Пагинация

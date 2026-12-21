@@ -2850,6 +2850,22 @@ function handleBulkPagesAction(): void {
         $redirectParams['q'] = mb_substr($redirectQuery, 0, 100);
     }
 
+    $redirectSort = (string)($_POST['redirect_sort'] ?? 'date');
+    if (!in_array($redirectSort, ['date', 'title', 'status'], true)) {
+        $redirectSort = 'date';
+    }
+    $redirectDir = (string)($_POST['redirect_dir'] ?? '');
+    if (!in_array($redirectDir, ['asc', 'desc'], true)) {
+        $redirectDir = ($redirectSort === 'date') ? 'desc' : 'asc';
+    }
+    if ($redirectSort !== 'date' || $redirectDir !== 'desc') {
+        $redirectParams['sort'] = $redirectSort;
+    }
+    $defaultRedirectDir = ($redirectSort === 'date') ? 'desc' : 'asc';
+    if ($redirectDir !== $defaultRedirectDir) {
+        $redirectParams['dir'] = $redirectDir;
+    }
+
     header('Location: index.php?' . http_build_query($redirectParams));
     exit;
 }

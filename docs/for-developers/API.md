@@ -433,17 +433,22 @@ $page = loadPage('about');
 
 ---
 
-### `getPagesListPaginated(int $page, int $perPage, string $status = '', string $search = ''): array`
+### `getPagesListPaginated(int $page, int $perPage, string $status = '', string $search = '', string $sort = 'date', string $order = ''): array`
 
 **С пагинацией.** `$status` — фильтр по статусу (`draft`, `scheduled`,
 `published`, `archived`), пустая строка — все. `$search` — поиск по заголовку,
-slug и ID (до 100 символов). Фильтры применяются до пагинации.
+slug и ID (до 100 символов). `$sort` — порядок: `date` (по дате изменения),
+`title` (по заголовку), `status` (опубликованные → запланированные →
+черновики → снятые). `$order` — направление `asc` / `desc`; пустая строка —
+по дате `desc` (свежие сверху), для остальных `asc`. Внутри равных
+заголовков и статусов — свежие сверху. Фильтры и сортировка применяются
+до пагинации.
 
 ```php
 $result = getPagesListPaginated(1, 25);
 // ['pages' => [...], 'total' => 100, 'page' => 1, 'totalPages' => 4]
 
-$result = getPagesListPaginated(1, 25, 'published', 'доставка');
+$result = getPagesListPaginated(1, 25, 'published', 'доставка', 'title', 'asc');
 ```
 
 ---
