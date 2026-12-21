@@ -271,6 +271,9 @@
                         }
                         return;
                     }
+                    if (getDraftKey() === DRAFT_PREFIX + 'new') {
+                        removeDraft();
+                    }
                     pageForm.submit();
                 });
             }
@@ -356,11 +359,359 @@
         }
     };
 
+    // ===== АВТОСОХРАНЕНИЕ ЧЕРНОВИКА =====
+    var DRAFT_PREFIX = 'alpinPageDraft:';
+    var draftBaseline = '';
+    var draftLastSaved = '';
+    var draftTimer = null;
+    var draftSuppressed = false;
+
+    /**
+     * Ключ черновика: ID страницы или `new` для создания.
+     * @returns {string}
+     */
+    function getDraftKey() {
+        var idInput = pageForm ? pageForm.querySelector('input[name="page_id"]') : null;
+        var id = idInput ? idInput.value : '';
+        return DRAFT_PREFIX + (id || 'new');
+    }
+
+    /**
+     * Возвращает ряды конструктора из памяти или скрытого поля.
+     * @returns {Array}
+     */
+    function getConstructorRows() {
+        if (window.constructor && Array.isArray(window.constructor.data)) {
+            return window.constructor.data;
+        }
+        var rowsInput = document.getElementById('rows-json-input');
+        if (!rowsInput) {
+            return [];
+        }
+        try {
+            return JSON.parse(rowsInput.value || '[]');
+        } catch (e) {
+            return [];
+        }
+    }
+
+    /**
+     * Собирает состояние формы для черновика.
+     * @returns {{fields: Object, rows: Array}}
+     */
+    function collectDraftState() {
+        var state = { fields: {}, rows: getConstructorRows() };
+        if (!pageForm) {
+            return state;
+        }
+
+        var elements = pageForm.elements;
+        for (var i = 0; i < elements.length; i++) {
+            var el = elements[i];
+            var name = el.name;
+            if (!name || el.disabled) {
+                continue;
+            }
+            if (name === 'csrf_token' || name === 'save_page' || name === 'page_action' || name === 'rows_json') {
+                continue;
+            }
+            if (el.type === 'file' || el.type === 'submit' || el.type === 'button') {
+                continue;
+            }
+
+            if (el.type === 'checkbox') {
+                if (!state.fields[name]) {
+                    state.fields[name] = [];
+                }
+                if (el.checked) {
+                    state.fields[name].push(el.value || '1');
+                }
+            } else if (el.type === 'radio') {
+                if (el.checked) {
+                    state.fields[name] = el.value;
+                }
+            } else if (el.tagName === 'SELECT' && el.multiple) {
+                var values = [];
+                for (var j = 0; j < el.options.length; j++) {
+                    if (el.options[j].selected) {
+                        values.push(el.options[j].value);
+                    }
+                }
+                state.fields[name] = values;
+            } else {
+                state.fields[name] = el.value;
+            }
+        }
+
+        return state;
+    }
+
+    /**
+     * Удаляет черновик текущей страницы.
+     */
+    function removeDraft() {
+        try {
+            window.localStorage.removeItem(getDraftKey());
+        } catch (e) {
+            // localStorage может быть недоступен — молча пропускаем
+        }
+    }
+
+    /**
+     * Сохраняет черновик в localStorage.
+     */
+    function saveDraft() {
+        if (draftTimer) {
+            window.clearTimeout(draftTimer);
+            draftTimer = null;
+        }
+        if (!pageForm || draftSuppressed) {
+            return;
+        }
+
+        var state = collectDraftState();
+        var json = JSON.stringify(state);
+
+        if (json === draftBaseline) {
+            // Все правки отменены — черновик больше не нужен
+            if (draftLastSaved !== draftBaseline) {
+                removeDraft();
+            }
+            draftLastSaved = json;
+            return;
+        }
+        if (json === draftLastSaved) {
+            return;
+        }
+
+        draftLastSaved = json;
+        try {
+            window.localStorage.setItem(getDraftKey(), JSON.stringify({
+                savedAt: Date.now(),
+                state: state
+            }));
+        } catch (e) {
+            // Переполнение или запрет localStorage — не мешаем работе формы
+        }
+    }
+
+    /**
+     * Планирует сохранение черновика с задержкой.
+     */
+    function scheduleDraftSave() {
+        if (draftTimer) {
+            window.clearTimeout(draftTimer);
+        }
+        draftTimer = window.setTimeout(saveDraft, 1500);
+    }
+
+    /**
+     * Применяет ряды конструктора из черновика.
+     * @param {Array} rows
+     */
+    function applyDraftRows(rows) {
+        var json = JSON.stringify(rows || []);
+        var dataEl = document.getElementById('constructor-data');
+        var rowsInput = document.getElementById('rows-json-input');
+        if (dataEl) {
+            dataEl.value = json;
+        }
+        if (rowsInput) {
+            rowsInput.value = json;
+        }
+        if (window.constructor) {
+            window.constructor.data = rows || [];
+            window.constructor.render();
+            window.constructor.applyUserClasses();
+            window.constructor.setupEventHandlers();
+            if (typeof window.initAccordion === 'function') {
+                window.initAccordion(true);
+            }
+        }
+    }
+
+    /**
+     * Переносит поля из черновика в форму.
+     * @param {Object} fields
+     */
+    function applyDraftFields(fields) {
+        if (!pageForm || !fields) {
+            return;
+        }
+
+        var elements = pageForm.elements;
+        for (var i = 0; i < elements.length; i++) {
+            var el = elements[i];
+            var name = el.name;
+            if (!name || !Object.prototype.hasOwnProperty.call(fields, name)) {
+                continue;
+            }
+
+            var value = fields[name];
+            if (el.type === 'checkbox') {
+                el.checked = Array.isArray(value) && value.indexOf(el.value || '1') !== -1;
+            } else if (el.type === 'radio') {
+                el.checked = (String(value) === el.value);
+            } else if (el.tagName === 'SELECT' && el.multiple) {
+                var values = Array.isArray(value) ? value : [];
+                for (var j = 0; j < el.options.length; j++) {
+                    el.options[j].selected = values.indexOf(el.options[j].value) !== -1;
+                }
+            } else {
+                el.value = value === null || value === undefined ? '' : String(value);
+            }
+
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+
+        if (typeof window.toggleStatusFields === 'function') {
+            window.toggleStatusFields();
+        }
+    }
+
+    /**
+     * Показывает баннер с предложением восстановить черновик.
+     * @param {Object} draft
+     */
+    function showDraftBanner(draft) {
+        var banner = document.getElementById('page-draft-banner');
+        if (!banner) {
+            return;
+        }
+
+        var timeEl = document.getElementById('page-draft-time');
+        if (timeEl) {
+            var when = '';
+            if (draft.savedAt) {
+                when = new Date(draft.savedAt).toLocaleString('ru-RU', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
+            timeEl.textContent = when
+                ? 'Сохранён ' + when + '. Восстановить правки?'
+                : 'Есть несохранённые правки. Восстановить их?';
+        }
+
+        var restoreBtn = document.getElementById('page-draft-restore');
+        var discardBtn = document.getElementById('page-draft-discard');
+
+        if (restoreBtn) {
+            restoreBtn.onclick = function () {
+                applyDraftFields(draft.state.fields || {});
+                applyDraftRows(draft.state.rows || []);
+                banner.classList.add('hidden');
+                scheduleDraftSave();
+            };
+        }
+        if (discardBtn) {
+            discardBtn.onclick = function () {
+                removeDraft();
+                draftLastSaved = draftBaseline;
+                draftSuppressed = true;
+                banner.classList.add('hidden');
+            };
+        }
+
+        banner.classList.remove('hidden');
+    }
+
+    /**
+     * Инициализирует автосохранение и восстановление черновика.
+     */
+    function initDraftAutosave() {
+        if (!pageForm) {
+            return;
+        }
+
+        draftBaseline = JSON.stringify(collectDraftState());
+        draftLastSaved = draftBaseline;
+
+        var stored = null;
+        try {
+            stored = window.localStorage.getItem(getDraftKey());
+        } catch (e) {
+            stored = null;
+        }
+
+        if (stored) {
+            var draft = null;
+            try {
+                draft = JSON.parse(stored);
+            } catch (e) {
+                draft = null;
+            }
+
+            if (draft && draft.state) {
+                // Черновик совпал с сохранённой страницей — просто удаляем
+                if (JSON.stringify(draft.state) === draftBaseline) {
+                    removeDraft();
+                } else {
+                    showDraftBanner(draft);
+                }
+            } else {
+                removeDraft();
+            }
+        }
+
+        pageForm.addEventListener('input', function () {
+            draftSuppressed = false;
+            scheduleDraftSave();
+        });
+        pageForm.addEventListener('change', function () {
+            draftSuppressed = false;
+            scheduleDraftSave();
+        });
+
+        // Создание страницы: после успешной отправки черновик больше не нужен.
+        if (getDraftKey() === DRAFT_PREFIX + 'new') {
+            pageForm.addEventListener('submit', function (event) {
+                window.setTimeout(function () {
+                    if (!event.defaultPrevented) {
+                        removeDraft();
+                    }
+                }, 0);
+            });
+        }
+
+        window.addEventListener('pagehide', saveDraft);
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') {
+                saveDraft();
+            }
+        });
+
+        // Конструктор меняет данные без событий input/change — подстраховка
+        window.setInterval(function () {
+            if (JSON.stringify(collectDraftState()) !== draftLastSaved) {
+                saveDraft();
+            }
+        }, 5000);
+
+        // Осознанная отмена: локальная копия больше не нужна.
+        var cancelLink = document.getElementById('page-cancel-link');
+        if (cancelLink) {
+            cancelLink.addEventListener('click', function () {
+                removeDraft();
+                draftSuppressed = true;
+                draftLastSaved = draftBaseline;
+                if (pageForm) {
+                    pageForm.dispatchEvent(new Event('alpin:form-clean'));
+                }
+            });
+        }
+    }
+
     // ===== ТОЧКА ВХОДА =====
     function init() {
         initSlugFields();
         initFormValidation();
         window.toggleStatusFields();
+        initDraftAutosave();
     }
 
     if (document.readyState === 'loading') {

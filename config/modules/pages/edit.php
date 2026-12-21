@@ -83,8 +83,27 @@ $formActionUrl = '?tab=pages&action=' . $formAction . ($isEdit ? '&id=' . $pageI
 
 <?php echo renderFlash(); ?>
 
+<!-- Баннер восстановления черновика (localStorage) -->
+<div id="page-draft-banner" class="hidden mb-4 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between" role="status" aria-live="polite">
+    <div class="flex items-start gap-3">
+        <span class="icon-history text-amber-600 text-xl shrink-0"></span>
+        <div>
+            <p class="text-sm font-semibold text-amber-900">Найден несохранённый черновик</p>
+            <p class="text-xs text-amber-700/80 mt-0.5" id="page-draft-time"></p>
+        </div>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="page-draft-restore" class="px-4 py-2 bg-amber-600 text-white text-sm font-bold rounded-xl hover:bg-amber-700 transition-all">
+            Восстановить
+        </button>
+        <button type="button" id="page-draft-discard" class="px-4 py-2 bg-white border border-amber-200 text-amber-800 text-sm font-bold rounded-xl hover:bg-amber-100 transition-all">
+            Удалить
+        </button>
+    </div>
+</div>
+
 <!-- ===== ФОРМА СТРАНИЦЫ ===== -->
-<form method="POST" action="<?php echo $formActionUrl; ?>" class="space-y-6" id="page-edit-form" novalidate>
+<form method="POST" action="<?php echo $formActionUrl; ?>" class="space-y-6" id="page-edit-form" novalidate data-save-guard>
     <input type="hidden" name="csrf_token" value="<?php echo $token; ?>">
     <input type="hidden" name="save_page" value="1">
     <input type="hidden" name="page_action" value="<?php echo $formAction; ?>">
@@ -277,7 +296,11 @@ $formActionUrl = '?tab=pages&action=' . $formAction . ($isEdit ? '&id=' . $pageI
     <!-- ===== КОНЕЦ АККОРДЕОНА ===== -->
     
     <div class="pt-6 border-t border-slate-100 flex flex-col sm:flex-row gap-4 justify-between items-center">
-        <a href="?tab=pages" class="w-full sm:w-auto px-6 py-4 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all text-center">Отмена</a>
+        <a href="?tab=pages" id="page-cancel-link" class="w-full sm:w-auto px-6 py-4 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all text-center">Отмена</a>
+        <span class="js-unsaved-indicator hidden text-xs font-semibold text-amber-600 inline-flex items-center gap-1.5" role="status" aria-live="polite">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            Изменено, не сохранено
+        </span>
         <button type="submit" class="w-full sm:w-auto bg-[var(--primary-color)] text-white font-bold px-8 py-4 rounded-xl hover:bg-[var(--primary-dark)] transition-all shadow-lg shadow-[var(--primary-color)]/20 text-base">
             <?php echo e($submitButtonText); ?>
         </button>

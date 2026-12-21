@@ -1155,6 +1155,91 @@
         });
     }
 
+    /**
+     * Сохранение формы по Ctrl+S / Cmd+S и защита от ухода
+     * с несохранёнными изменениями.
+     *
+     * Работает только с формами, помеченными `data-save-guard`.
+     * Индикатор — `.js-unsaved-indicator` внутри формы.
+     */
+    function initFormSaveGuard() {
+        var forms = document.querySelectorAll('form[data-save-guard]');
+        if (!forms.length) {
+            return;
+        }
+
+        Array.prototype.forEach.call(forms, function (form) {
+            var indicator = form.querySelector('.js-unsaved-indicator');
+            var dirty = false;
+
+            function setDirty(value) {
+                dirty = value;
+                if (indicator) {
+                    indicator.classList.toggle('hidden', !value);
+                }
+            }
+
+            form.addEventListener('input', function () {
+                setDirty(true);
+            });
+
+            form.addEventListener('change', function () {
+                setDirty(true);
+            });
+
+            // Отправка началась — форма больше не «грязная», в том числе
+            // при программном form.submit() после генерации slug.
+            form.addEventListener('submit', function () {
+                setDirty(false);
+            });
+
+            // Осознанный отказ от правок (например, кнопка «Отмена»):
+            // снимает защиту от ухода без запроса.
+            form.addEventListener('alpin:form-clean', function () {
+                setDirty(false);
+            });
+
+            window.addEventListener('beforeunload', function (event) {
+                if (!dirty) {
+                    return;
+                }
+                event.preventDefault();
+                event.returnValue = '';
+                return '';
+            });
+        });
+
+        // Ctrl+S / Cmd+S — отправка активной формы.
+        document.addEventListener('keydown', function (event) {
+            if (!(event.ctrlKey || event.metaKey)) {
+                return;
+            }
+            if (String(event.key).toLowerCase() !== 's') {
+                return;
+            }
+
+            var target = event.target;
+            if (target && target.closest && target.closest('.ace_editor')) {
+                return; // в редакторе кода не перехватываем
+            }
+            if (document.querySelector('.modal-backdrop-fixed.active, .zoom-modal-backdrop.active')) {
+                return; // открыта модалка — сохранять страницу рано
+            }
+
+            var form = document.querySelector('form[data-save-guard]');
+            if (!form) {
+                return;
+            }
+
+            event.preventDefault();
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        });
+    }
+
     // ===== ИНИЦИАЛИЗАЦИЯ =====
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function() {
@@ -1168,6 +1253,7 @@
             initSessionTimer();
             initAdminSearch();
             initSeoCounters();
+            initFormSaveGuard();
         });
     } else {
         initLoginToggle();
@@ -1180,6 +1266,7 @@
         initSessionTimer();
         initAdminSearch();
         initSeoCounters();
+        initFormSaveGuard();
     }
 
 })();

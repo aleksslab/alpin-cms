@@ -79,7 +79,7 @@ $token = $_SESSION['csrf_token'] ?? '';
     </div>
 </div>
 
-<form method="POST" action="index.php?tab=config_vars" class="space-y-6">
+<form method="POST" action="index.php?tab=config_vars" class="space-y-6" data-save-guard>
     <input type="hidden" name="csrf_token" value="<?php echo $token; ?>">
     <!-- Признак полного сохранения: форма сайта отправляет все поля сразу -->
     <input type="hidden" name="settings_full" value="1">
@@ -185,7 +185,11 @@ foreach ($minifyExceptions as $id => $data) {
        value='<?php echo e(json_encode($hiddenExceptions, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>'>
 
     <!-- Кнопка сохранения -->
-    <div class="pt-6 border-t border-slate-100 flex justify-end">
+    <div class="pt-6 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-end gap-3">
+        <span class="js-unsaved-indicator hidden text-xs font-semibold text-amber-600 inline-flex items-center gap-1.5" role="status" aria-live="polite">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            Изменено, не сохранено
+        </span>
         <button type="submit" name="save_settings" class="w-full sm:w-auto bg-[var(--primary-color)] text-white font-bold px-8 py-4 rounded-xl hover:bg-[var(--primary-dark)] transition-all cursor-pointer shadow-lg shadow-[var(--primary-color)]/20 text-base">
             Сохранить настройки
         </button>
