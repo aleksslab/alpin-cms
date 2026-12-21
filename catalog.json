@@ -525,6 +525,12 @@
             "min_core": "2.5.0",
             "versions": [
                 {
+                    "version": "1.2.2",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_seo-tools-1.2.2.zip",
+                    "sha256": "2364773ee1952073036e51640a6ed094c3f53a6f5f9d4e704df4a89ced1a3425",
+                    "min_core": "2.7.0"
+                },
+                {
                     "version": "1.2.1",
                     "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_seo-tools-1.2.1.zip",
                     "sha256": "afd984a41423aac70e1e62d220d927b3ae613da7cee33122fb2b53c7c118d41f",

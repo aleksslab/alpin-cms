@@ -157,10 +157,11 @@ if ($view === 'diff') {
     @supports (height: 100dvh) { .ov-panel { height: calc(100dvh - 370px); } }
     .ov-panel-head { flex: 0 0 auto; }
     .ov-panel-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
-    .ov-panel-editor { flex: 1 1 auto; min-height: 0; position: relative; }
-    .ov-panel-editor > textarea,
+    .ov-panel-editor { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    .ov-panel-editor-body { flex: 1 1 auto; min-height: 0; position: relative; }
+    .ov-panel-editor-body > textarea,
     #override-editor { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .ov-panel-editor > textarea { resize: none; }
+    .ov-panel-editor-body > textarea { resize: none; }
     [data-diff-view] [data-hunk].diff-current { box-shadow: inset 3px 0 0 var(--primary-color); }
 </style>
 
@@ -266,15 +267,18 @@ if ($view === 'diff') {
 
         <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden ov-panel">
             <div class="ov-panel-editor">
-                <textarea id="override-content" name="content" data-mode="<?php echo $isPhp ? 'ace/mode/php' : 'ace/mode/text'; ?>"
-                          class="font-mono text-xs text-slate-800 focus:outline-none"><?php echo e($content); ?></textarea>
-                <div id="override-editor" class="hidden w-full"></div>
+                <div class="ov-panel-editor-body" id="override-editor-wrap">
+                    <textarea id="override-content" name="content" data-mode="<?php echo $isPhp ? 'ace/mode/php' : 'ace/mode/text'; ?>"
+                              class="font-mono text-xs text-slate-800 focus:outline-none"><?php echo e($content); ?></textarea>
+                    <div id="override-editor" class="hidden w-full"></div>
+                </div>
             </div>
         </div>
     </form>
 
     <script src="js/ace/ace.js" type="text/javascript" charset="utf-8"></script>
     <script src="js/ace/mode-php.js" type="text/javascript" charset="utf-8"></script>
+    <script src="js/ace_snippets.js?v=<?php echo @filemtime(APP_ROOT . '/config/js/ace_snippets.js'); ?>" type="text/javascript" charset="utf-8"></script>
 <?php endif; ?>
 
 <script src="js/overrides.js?v=<?php echo @filemtime(APP_ROOT . '/config/js/overrides.js'); ?>"></script>

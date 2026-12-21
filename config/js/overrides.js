@@ -159,9 +159,18 @@
         showPrintMargin: false,
         highlightActiveLine: true
     });
+    var mode = textarea.getAttribute('data-mode') || 'ace/mode/php';
     editor.session.setUseWrapMode(true);
-    editor.session.setMode(textarea.getAttribute('data-mode') || 'ace/mode/php');
+    editor.session.setMode(mode);
     editor.setValue(textarea.value, -1);
+
+    if (window.AlpinAceSnippets) {
+        window.AlpinAceSnippets.attach(
+            editor,
+            editorEl.parentNode || editorEl,
+            mode.indexOf('php') !== -1 ? ['html', 'php'] : ['html']
+        );
+    }
 
     editor.session.on('change', function () {
         textarea.value = editor.getValue();

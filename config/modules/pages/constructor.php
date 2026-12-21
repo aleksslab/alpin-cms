@@ -247,3 +247,4 @@ function renderConstructor($pageId, $token, $modules, $rows, $rowsByZone, $zones
 ?>
 <?php //<script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.36.2/ace.min.js"></script> ?>
 <script src="js/ace/ace.js"></script>
+<script src="js/ace_snippets.js?v=<?php echo filemtime('js/ace_snippets.js'); ?>"></script>
