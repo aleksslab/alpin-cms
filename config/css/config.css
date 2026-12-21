@@ -764,6 +764,52 @@ input[type="checkbox"]:disabled {
 .modal-upload-btn-action:hover {
     background-color: var(--primary-dark) !important;
 }
+
+/* Загрузка изображения по ссылке */
+.modal-upload-url-row {
+    display: flex !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    width: 100% !important;
+    margin-top: 10px !important;
+}
+.modal-upload-url-input {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    padding: 0.625rem 0.875rem !important;
+    background-color: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 0.75rem !important;
+    color: #0f172a !important;
+    font-family: inherit !important;
+    font-size: 0.8125rem !important;
+    outline: none !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+.modal-upload-url-input::placeholder {
+    color: #94a3b8 !important;
+}
+.modal-upload-url-input:focus {
+    border-color: var(--primary-color) !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12) !important;
+}
+.modal-upload-url-btn {
+    gap: 0.375rem !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+.modal-upload-url-btn:disabled {
+    opacity: 0.6 !important;
+    cursor: wait !important;
+}
+@media (max-width: 576px) {
+    .modal-upload-url-row {
+        flex-direction: column !important;
+    }
+    .modal-upload-url-btn {
+        width: 100% !important;
+    }
+}
 /* ЭФФЕКТ ДЛЯ DRAG & DROP: Подсветка плашки загрузки при наведении файла */
 .modal-upload-inline-bar.drag-over {
     border-color: var(--primary-color) !important;

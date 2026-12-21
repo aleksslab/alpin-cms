@@ -18,6 +18,7 @@
     }
 
     let activeInputTarget = null;
+    let urlUploadInProgress = false;
 
     function openMediaModal(button, root = false) {
         const group = button.closest('.js-media-input-group');
@@ -39,6 +40,61 @@
         const errorMsg = document.getElementById('upload-error-msg');
         if (errorMsg) { errorMsg.classList.add('hidden'); }
         activeInputTarget = null;
+    }
+
+    /**
+     * Показывает ошибку загрузки в медиа-модалке.
+     * @param {string} message Текст ошибки
+     */
+    function showUploadError(message) {
+        const errorMsg = document.getElementById('upload-error-msg');
+        if (errorMsg) {
+            errorMsg.textContent = message;
+            errorMsg.classList.remove('hidden');
+        }
+    }
+
+    /**
+     * Добавляет только что загруженное изображение в сетку модалки.
+     * @param {string} url Относительный или абсолютный URL
+     */
+    function appendUploadedImage(url) {
+        const grid = document.getElementById('media-grid');
+        const emptyMsg = document.getElementById('empty-grid-msg');
+        if (emptyMsg) emptyMsg.remove();
+
+        const newCard = document.createElement('div');
+        newCard.className = "media-preview-item group js-media-item";
+        newCard.setAttribute('data-url', url);
+
+        // Правильный путь для превью
+        const imgSrc = url.startsWith('images/') ? '../' + url : '/' + url;
+        const safeImgSrc = escapeHtml(imgSrc);
+
+        newCard.innerHTML = `
+            <img src="${safeImgSrc}" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
+            <span class="js-media-dims absolute bottom-2 left-2 hidden bg-black/70 text-white text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm"></span>
+            <div class="absolute inset-0 bg-slate-900/20 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center">
+                <span class="px-2 py-1 bg-white text-slate-800 text-[10px] font-bold rounded-lg shadow border border-slate-100">Выбрать</span>
+            </div>
+        `;
+        if (grid) { grid.insertBefore(newCard, grid.firstChild); }
+        applyImageDims(newCard.querySelector('img'));
+    }
+
+    /**
+     * Общая обработка успешной загрузки (с устройства или по ссылке).
+     * @param {{url: string}} data Ответ сервера
+     */
+    function finishUploadSuccess(data) {
+        const url = String(data.url || '');
+        appendUploadedImage(url);
+        selectImageForTarget(url);
+
+        const fileInput = document.getElementById('modal-file-input');
+        if (fileInput) fileInput.value = '';
+        const urlInput = document.getElementById('modal-image-url-input');
+        if (urlInput) urlInput.value = '';
     }
 
     /**
@@ -152,35 +208,83 @@
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                const grid = document.getElementById('media-grid');
-                const emptyMsg = document.getElementById('empty-grid-msg');
-                if (emptyMsg) emptyMsg.remove();
-
-                const newCard = document.createElement('div');
-                newCard.className = "media-preview-item group js-media-item";
-                newCard.setAttribute('data-url', data.url);
-
-                // Правильный путь для превью
-                const imgSrc = data.url.startsWith('images/') ? '../' + data.url : '/' + data.url;
-                const safeImgSrc = escapeHtml(imgSrc);
-
-                newCard.innerHTML = `
-                    <img src="${safeImgSrc}" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
-                    <span class="js-media-dims absolute bottom-2 left-2 hidden bg-black/70 text-white text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm"></span>
-                    <div class="absolute inset-0 bg-slate-900/20 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center">
-                        <span class="px-2 py-1 bg-white text-slate-800 text-[10px] font-bold rounded-lg shadow border border-slate-100">Выбрать</span>
-                    </div>
-                `;
-                if (grid) { grid.insertBefore(newCard, grid.firstChild); }
-                applyImageDims(newCard.querySelector('img'));
-                selectImageForTarget(data.url);
-                if (fileInput) fileInput.value = '';
+                finishUploadSuccess(data);
             } else {
-                if (errorMsg) { errorMsg.innerText = data.error; errorMsg.classList.remove('hidden'); }
+                showUploadError(data.error || 'Не удалось загрузить изображение.');
             }
         })
         .catch(() => {
-            if (errorMsg) { errorMsg.innerText = 'Системная ошибка соединения.'; errorMsg.classList.remove('hidden'); }
+            showUploadError('Системная ошибка соединения.');
+        });
+    };
+
+    uploadImageFromUrl = function() {
+        if (urlUploadInProgress) return;
+
+        const urlInput = document.getElementById('modal-image-url-input');
+        const urlBtn = document.getElementById('modal-image-url-btn');
+        const modalContainer = document.getElementById('media-modal');
+        const errorMsg = document.getElementById('upload-error-msg');
+
+        const rawUrl = urlInput ? urlInput.value.trim() : '';
+        let normalizedUrl = '';
+        try {
+            const parsed = new URL(rawUrl);
+            if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                normalizedUrl = parsed.href;
+            }
+        } catch (e) {
+            normalizedUrl = '';
+        }
+
+        if (!normalizedUrl) {
+            showUploadError('Укажите корректную ссылку http:// или https://.');
+            if (urlInput) urlInput.focus();
+            return;
+        }
+
+        if (errorMsg) { errorMsg.classList.add('hidden'); }
+
+        const targetFolder = modalContainer ? modalContainer.getAttribute('data-folder') : '';
+        const uploadToRoot = modalContainer ? modalContainer.getAttribute('data-root') === '1' : false;
+        const csrfInput = document.querySelector('form input[name="csrf_token"]');
+        const secureToken = csrfInput ? csrfInput.value : '';
+
+        const formData = new FormData();
+        formData.append('image_url', normalizedUrl);
+        formData.append('ajax_upload_carousel_img', '1');
+        formData.append('target_folder', targetFolder);
+        formData.append('upload_to_root', uploadToRoot ? '1' : '0');
+        formData.append('csrf_token', secureToken);
+
+        urlUploadInProgress = true;
+        if (urlBtn) {
+            urlBtn.disabled = true;
+            const label = urlBtn.querySelector('.js-url-btn-label');
+            if (label) label.textContent = 'Загружаем...';
+        }
+        if (urlInput) urlInput.disabled = true;
+
+        fetch(window.location.href, { method: 'POST', body: formData })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                finishUploadSuccess(data);
+            } else {
+                showUploadError(data.error || 'Не удалось загрузить изображение по ссылке.');
+            }
+        })
+        .catch(() => {
+            showUploadError('Системная ошибка соединения.');
+        })
+        .then(() => {
+            urlUploadInProgress = false;
+            if (urlBtn) {
+                urlBtn.disabled = false;
+                const label = urlBtn.querySelector('.js-url-btn-label');
+                if (label) label.textContent = 'Загрузить по ссылке';
+            }
+            if (urlInput) urlInput.disabled = false;
         });
     };
 
@@ -192,6 +296,16 @@
         const url = item.getAttribute('data-url');
         if (url) {
             window.selectImageForTarget(url);
+        }
+    });
+
+    // Enter в поле ссылки запускает загрузку.
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter') return;
+        const target = e.target;
+        if (target && target.id === 'modal-image-url-input') {
+            e.preventDefault();
+            window.uploadImageFromUrl();
         }
     });
 
@@ -231,4 +345,5 @@
     window.openMediaModal = openMediaModal;
     window.closeMediaModal = closeMediaModal;
     window.uploadImageFromDevice = uploadImageFromDevice;
+    window.uploadImageFromUrl = uploadImageFromUrl;
 })();

@@ -58,7 +58,7 @@ foreach ($files as $file) {
                         <span class="icon-plus text-base"></span>
                     </div>
                     <div class="modal-upload-text-block">
-                        <p class="text-xs font-bold text-slate-700 my-1">Перетащите изображение сюда или нажмите</p>
+                        <p class="text-xs font-bold text-slate-700 my-1">Перетащите изображение сюда, нажмите или загрузите по ссылке</p>
                         <p class="text-[10px] text-slate-400 my-1" style="margin-bottom: .25rem;">Разрешенные типы файлов: JPG, PNG, WEBP, SVG, ICO</p>
                     </div>
                 </div>
@@ -66,6 +66,15 @@ foreach ($files as $file) {
                     Обзор...
                     <input type="file" id="modal-file-input" onchange="uploadImageFromDevice()" class="hidden" accept="image/*">
                 </label>
+            </div>
+            <div class="modal-upload-url-row">
+                <input type="url" id="modal-image-url-input" class="modal-upload-url-input" placeholder="https://example.com/image.jpg"
+                       autocomplete="off" spellcheck="false" aria-label="Ссылка на изображение">
+                <button type="button" id="modal-image-url-btn" class="modal-upload-btn-action modal-upload-url-btn"
+                        onclick="uploadImageFromUrl()" title="Скачать изображение по ссылке в выбранную папку">
+                    <span class="icon-link text-sm"></span>
+                    <span class="js-url-btn-label">Загрузить по ссылке</span>
+                </button>
             </div>
             <div id="upload-error-msg" class="hidden mt-2 p-2 text-sm font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl animate-fade-in"></div>
         </div>

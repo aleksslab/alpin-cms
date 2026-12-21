@@ -1287,6 +1287,493 @@ function handleSaveSecurity(): array {
 }
 
 /**
+ * Проверяет, что IP-адрес является публичным (не локальным и не служебным).
+ *
+ * Нужен для загрузки изображений по ссылке: запрещаем SSRF на localhost,
+ * приватные сети, loopback, link-local и IPv4-mapped IPv6.
+ *
+ * @param string $ip IP-адрес IPv4 или IPv6 (можно в квадратных скобках)
+ * @return bool true, если адрес публичный
+ */
+function isPublicRemoteImageIp(string $ip): bool {
+    $ip = trim($ip, "[] \t\n\r\0\x0B");
+    if ($ip === '') {
+        return false;
+    }
+
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+        $packed = @inet_pton($ip);
+        if ($packed === false || strlen($packed) !== 16) {
+            return false;
+        }
+
+        // IPv4-mapped (::ffff:a.b.c.d) и IPv4-compatible (::a.b.c.d):
+        // filter_var считает такие адреса публичными, поэтому проверяем
+        // вложенный IPv4 отдельно.
+        $first12 = substr($packed, 0, 12);
+        if ($first12 === "\0\0\0\0\0\0\0\0\0\0\xFF\xFF" || $first12 === str_repeat("\0", 12)) {
+            $v4 = @inet_ntop(substr($packed, 12));
+            if ($v4 === false) {
+                return false;
+            }
+            return filter_var($v4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+                && filter_var($v4, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+        }
+
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    return false;
+}
+
+/**
+ * Проверяет URL для скачивания изображения.
+ *
+ * Разрешены только http/https без логина и пароля. Домен резолвится,
+ * и все полученные адреса обязаны быть публичными.
+ *
+ * @param string      $url   Проверяемый URL
+ * @param string|null $error Причина отказа (заполняется при ошибке)
+ * @return bool
+ */
+function validateRemoteImageUrl(string $url, ?string &$error = null): bool {
+    $error = null;
+
+    if ($url === '' || strlen($url) > 2048) {
+        $error = 'Некорректная ссылка на изображение.';
+        return false;
+    }
+
+    if (preg_match('/[\x00-\x20\x7F]/', $url)) {
+        $error = 'Ссылка содержит недопустимые символы.';
+        return false;
+    }
+
+    if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+        $error = 'Некорректная ссылка на изображение.';
+        return false;
+    }
+
+    $parts = parse_url($url);
+    if (!is_array($parts)) {
+        $error = 'Некорректная ссылка на изображение.';
+        return false;
+    }
+
+    $scheme = strtolower((string)($parts['scheme'] ?? ''));
+    if (!in_array($scheme, ['http', 'https'], true)) {
+        $error = 'Разрешены только ссылки http:// и https://.';
+        return false;
+    }
+
+    if (isset($parts['user']) || isset($parts['pass'])) {
+        $error = 'Ссылки с логином и паролем не поддерживаются.';
+        return false;
+    }
+
+    $host = strtolower(trim((string)($parts['host'] ?? '')));
+    if ($host === '') {
+        $error = 'Некорректная ссылка на изображение.';
+        return false;
+    }
+
+    if ($host[0] === '[' && substr($host, -1) === ']') {
+        $host = substr($host, 1, -1);
+    }
+    $host = rtrim($host, '.');
+
+    if ($host === '' || $host === 'localhost' || substr($host, -10) === '.localhost') {
+        $error = 'Ссылки на локальные и служебные адреса запрещены.';
+        return false;
+    }
+
+    if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+        if (!isPublicRemoteImageIp($host)) {
+            $error = 'Ссылки на локальные и служебные адреса запрещены.';
+            return false;
+        }
+        return true;
+    }
+
+    $ips = [];
+    $v4 = @gethostbynamel($host);
+    if (is_array($v4)) {
+        $ips = $v4;
+    }
+
+    if (function_exists('dns_get_record')) {
+        $v6Records = @dns_get_record($host, DNS_AAAA);
+        if (is_array($v6Records)) {
+            foreach ($v6Records as $record) {
+                if (!empty($record['ipv6']) && is_string($record['ipv6'])) {
+                    $ips[] = $record['ipv6'];
+                }
+            }
+        }
+    }
+
+    $ips = array_values(array_unique($ips));
+    if (empty($ips)) {
+        $error = 'Не удалось определить адрес сайта по ссылке.';
+        return false;
+    }
+
+    foreach ($ips as $ip) {
+        if (!isPublicRemoteImageIp($ip)) {
+            $error = 'Ссылки на локальные и служебные адреса запрещены.';
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Собирает абсолютный URL для редиректа относительно текущего адреса.
+ *
+ * @param string $baseUrl  Текущий URL
+ * @param string $location Значение заголовка Location
+ * @return string Абсолютный URL или пустая строка при ошибке
+ */
+function resolveRemoteRedirectUrl(string $baseUrl, string $location): string {
+    $location = trim($location);
+    if ($location === '') {
+        return '';
+    }
+
+    if (preg_match('#^[a-z][a-z0-9+.\-]*:#i', $location)) {
+        return preg_match('#^https?://#i', $location) ? $location : '';
+    }
+
+    $base = parse_url($baseUrl);
+    if (!is_array($base) || empty($base['scheme']) || empty($base['host'])) {
+        return '';
+    }
+
+    $scheme = (string)$base['scheme'];
+    $authority = (string)$base['host'];
+    if (!empty($base['port'])) {
+        $authority .= ':' . $base['port'];
+    }
+
+    if (strpos($location, '//') === 0) {
+        return $scheme . ':' . $location;
+    }
+
+    $fragmentPos = strpos($location, '#');
+    if ($fragmentPos !== false) {
+        $location = substr($location, 0, $fragmentPos);
+    }
+    if ($location === '') {
+        return '';
+    }
+
+    if ($location[0] === '/') {
+        return $scheme . '://' . $authority . $location;
+    }
+
+    $basePath = (string)($base['path'] ?? '/');
+    if ($basePath === '') {
+        $basePath = '/';
+    }
+
+    if ($location[0] === '?') {
+        return $scheme . '://' . $authority . $basePath . $location;
+    }
+
+    $query = '';
+    $queryPos = strpos($location, '?');
+    if ($queryPos !== false) {
+        $query = substr($location, $queryPos);
+        $location = substr($location, 0, $queryPos);
+    }
+
+    $dir = preg_replace('#/[^/]*$#', '/', $basePath);
+    if ($dir === null || $dir === '') {
+        $dir = '/';
+    }
+
+    $segments = explode('/', $dir . $location);
+    $normalized = [];
+    foreach ($segments as $segment) {
+        if ($segment === '' || $segment === '.') {
+            continue;
+        }
+        if ($segment === '..') {
+            array_pop($normalized);
+            continue;
+        }
+        $normalized[] = $segment;
+    }
+
+    return $scheme . '://' . $authority . '/' . implode('/', $normalized) . $query;
+}
+
+/**
+ * Выполняет один HTTP-запрос за изображением без автоматических редиректов.
+ *
+ * Размер тела ограничивается на лету, чтобы не держать в памяти большой ответ.
+ *
+ * @param string      $url     Проверенный URL
+ * @param int         $maxSize Максимальный размер в байтах
+ * @param string|null $error   Причина ошибки (заполняется при неудаче)
+ * @return array{status:int,location:string,body:string}|null
+ */
+function fetchRemoteImageOnce(string $url, int $maxSize, ?string &$error = null): ?array {
+    $error = null;
+
+    if (function_exists('curl_init')) {
+        $body = '';
+        $tooLarge = false;
+        $location = '';
+
+        $ch = curl_init($url);
+        if ($ch === false) {
+            $error = 'Не удалось инициализировать запрос за изображением.';
+            return null;
+        }
+
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'AlPin-CMS-Media/1.0');
+        curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($ch, $header) use (&$location) {
+            $line = trim($header);
+            if (stripos($line, 'Location:') === 0) {
+                $location = trim(substr($line, 9));
+            }
+            return strlen($header);
+        });
+        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($ch, $chunk) use (&$body, &$tooLarge, $maxSize) {
+            $chunkLength = strlen($chunk);
+            if (strlen($body) + $chunkLength > $maxSize) {
+                $tooLarge = true;
+                return 0;
+            }
+            $body .= $chunk;
+            return $chunkLength;
+        });
+
+        $ok = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $errno = curl_errno($ch);
+        curl_close($ch);
+
+        if ($tooLarge || (defined('CURLE_FILESIZE_EXCEEDED') && $errno === CURLE_FILESIZE_EXCEEDED)) {
+            $error = 'Изображение по ссылке больше допустимого лимита (' . (MAX_UPLOAD_SIZE / 1024 / 1024) . ' МБ).';
+            return null;
+        }
+        if ($ok === false) {
+            $error = 'Не удалось скачать изображение по ссылке.';
+            return null;
+        }
+
+        return ['status' => $status, 'location' => $location, 'body' => $body];
+    }
+
+    if (ini_get('allow_url_fopen') != '1') {
+        $error = 'На сервере недоступны ни cURL, ни allow_url_fopen.';
+        return null;
+    }
+
+    $context = stream_context_create([
+        'http' => [
+            'method' => 'GET',
+            'header' => "User-Agent: AlPin-CMS-Media/1.0\r\nAccept: image/*,*/*;q=0.8\r\n",
+            'timeout' => 20,
+            'ignore_errors' => true,
+            'follow_location' => 0,
+            'max_redirects' => 0,
+        ],
+        'ssl' => [
+            'verify_peer' => true,
+            'verify_peer_name' => true,
+        ],
+    ]);
+
+    unset($http_response_header);
+    $fp = @fopen($url, 'rb', false, $context);
+    if ($fp === false) {
+        $error = 'Не удалось скачать изображение по ссылке.';
+        return null;
+    }
+
+    $headers = isset($http_response_header) ? $http_response_header : [];
+    $body = @stream_get_contents($fp, $maxSize + 1);
+    fclose($fp);
+
+    $status = 0;
+    $location = '';
+    foreach ($headers as $header) {
+        $line = trim((string)$header);
+        if (preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $matches)) {
+            $status = (int)$matches[1];
+            $location = '';
+            continue;
+        }
+        if (stripos($line, 'Location:') === 0) {
+            $location = trim(substr($line, 9));
+        }
+    }
+
+    if ($status === 0) {
+        $error = 'Сервер по ссылке не вернул HTTP-ответ.';
+        return null;
+    }
+    if (!is_string($body)) {
+        $error = 'Не удалось прочитать ответ сервера.';
+        return null;
+    }
+    if (strlen($body) > $maxSize) {
+        $error = 'Изображение по ссылке больше допустимого лимита (' . (MAX_UPLOAD_SIZE / 1024 / 1024) . ' МБ).';
+        return null;
+    }
+
+    return ['status' => $status, 'location' => $location, 'body' => $body];
+}
+
+/**
+ * Скачивает изображение по URL во временный файл.
+ *
+ * Редиректы обрабатываются вручную: каждый следующий адрес снова проходит
+ * проверку схемы и публичности IP. Лимит размера — MAX_UPLOAD_SIZE.
+ *
+ * @param string      $url   URL изображения
+ * @param string|null $error Причина ошибки (заполняется при неудаче)
+ * @return string|null Путь к временному файлу или null
+ */
+function downloadRemoteImage(string $url, ?string &$error = null): ?string {
+    $error = null;
+    $currentUrl = trim($url);
+    $maxRedirects = 5;
+
+    for ($hop = 0; $hop <= $maxRedirects; $hop++) {
+        if (!validateRemoteImageUrl($currentUrl, $error)) {
+            return null;
+        }
+
+        $response = fetchRemoteImageOnce($currentUrl, MAX_UPLOAD_SIZE, $error);
+        if ($response === null) {
+            return null;
+        }
+
+        $status = (int)$response['status'];
+        if (in_array($status, [301, 302, 303, 307, 308], true)) {
+            $location = (string)$response['location'];
+            if ($location === '') {
+                $error = 'Сервер вернул перенаправление без адреса.';
+                return null;
+            }
+            if ($hop === $maxRedirects) {
+                $error = 'Слишком много перенаправлений по ссылке.';
+                return null;
+            }
+            $nextUrl = resolveRemoteRedirectUrl($currentUrl, $location);
+            if ($nextUrl === '') {
+                $error = 'Сервер вернул некорректное перенаправление.';
+                return null;
+            }
+            $currentUrl = $nextUrl;
+            continue;
+        }
+
+        if ($status < 200 || $status >= 300) {
+            $error = 'Сервер по ссылке вернул ошибку (код ' . $status . ').';
+            return null;
+        }
+
+        $body = (string)$response['body'];
+        if ($body === '') {
+            $error = 'По ссылке получен пустой файл.';
+            return null;
+        }
+
+        $tmpPath = @tempnam(sys_get_temp_dir(), 'alpin_img_');
+        if ($tmpPath === false) {
+            $error = 'Не удалось создать временный файл для изображения.';
+            return null;
+        }
+        if (!safeFileWrite($tmpPath, $body)) {
+            @unlink($tmpPath);
+            $error = 'Не удалось сохранить скачанное изображение.';
+            return null;
+        }
+
+        return $tmpPath;
+    }
+
+    $error = 'Слишком много перенаправлений по ссылке.';
+    return null;
+}
+
+/**
+ * Определяет папку назначения для загрузки из медиа-модалки.
+ *
+ * @param string $rawSubFolder  Папка из data-folder (санируется)
+ * @param bool   $uploadToRoot  Загружать в корень сайта
+ * @return array{dir:string,relative_base:string,sub_folder:string}
+ */
+function resolveMediaUploadTarget(string $rawSubFolder, bool $uploadToRoot): array {
+    $subFolder = preg_replace('/[^a-z0-9_-]/i', '', $rawSubFolder);
+
+    if ($uploadToRoot) {
+        $targetDir = APP_ROOT;
+        $relativeBase = '';
+    } else {
+        $targetDir = APP_ROOT . DIRECTORY_SEPARATOR . 'images';
+        if ($subFolder !== '') {
+            $targetDir .= DIRECTORY_SEPARATOR . $subFolder;
+        }
+        $relativeBase = 'images/' . ($subFolder !== '' ? $subFolder . '/' : '');
+    }
+
+    if (!is_dir($targetDir)) {
+        @mkdir($targetDir, 0755, true);
+    }
+
+    return ['dir' => $targetDir, 'relative_base' => $relativeBase, 'sub_folder' => (string)$subFolder];
+}
+
+/**
+ * Подбирает свободное имя для загружаемого изображения.
+ *
+ * @param string $targetDir    Папка назначения
+ * @param string $originalName Исходное имя без расширения
+ * @param string $ext          Расширение из белого списка
+ * @param string $prefix       Запасное имя (папка или img)
+ * @return string Имя файла
+ */
+function generateUploadedImageName(string $targetDir, string $originalName, string $ext, string $prefix): string {
+    $translitName = cms_transliterate($originalName);
+    $cleanName = preg_replace('/[^a-z0-9._-]/i', '', $translitName);
+    $cleanName = preg_replace('/_+/', '_', $cleanName);
+    $cleanName = trim($cleanName, '_');
+
+    if ($cleanName === '' || mb_strlen($cleanName) > 50) {
+        $cleanName = $prefix;
+    }
+
+    $ext = strtolower(preg_replace('/[^a-z0-9]/i', '', $ext));
+    $candidate = $cleanName . '.' . $ext;
+    if (!file_exists($targetDir . DIRECTORY_SEPARATOR . $candidate)) {
+        return $candidate;
+    }
+
+    for ($i = 0; $i < 5; $i++) {
+        $candidate = $cleanName . '_' . bin2hex(random_bytes(2)) . '.' . $ext;
+        if (!file_exists($targetDir . DIRECTORY_SEPARATOR . $candidate)) {
+            return $candidate;
+        }
+    }
+
+    return $cleanName . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+}
+
+/**
  * Принимает изображение из медиа-модалки и сохраняет его в `images/` или корень.
  *
  * Проверяет размер, расширение, MIME и содержимое SVG, очищает имя файла.
@@ -1303,6 +1790,13 @@ function handleAjaxImageUpload(): void {
         exit;
     }
 
+    // 1a. Загрузка по ссылке (медиа-модалка)
+    if (array_key_exists('image_url', $_POST)) {
+        $rawUrl = is_string($_POST['image_url']) ? $_POST['image_url'] : '';
+        handleAjaxImageUploadFromUrl($rawUrl);
+        exit;
+    }
+
     // 2. Проверяем файл
     if (!isset($_FILES['carousel_file']) || $_FILES['carousel_file']['error'] !== UPLOAD_ERR_OK) {
         echo json_encode(['success' => false, 'error' => 'Файл не загружен сервером или превышен лимит размера.']);
@@ -1314,27 +1808,22 @@ function handleAjaxImageUpload(): void {
     }
     
     // 3. Определяем папку назначения
-    $subFolder = preg_replace('/[^a-z0-9_-]/i', '', $_POST['target_folder'] ?? '');
+    $rawFolder = isset($_POST['target_folder']) && is_string($_POST['target_folder']) ? $_POST['target_folder'] : '';
     $uploadToRoot = isset($_POST['upload_to_root']) && $_POST['upload_to_root'] === '1';
-    
-    if ($uploadToRoot) {
-        $targetDir = APP_ROOT;
-    } else {
-        $targetDir = APP_ROOT . DIRECTORY_SEPARATOR . 'images';
-        if (!empty($subFolder)) {
-            $targetDir .= DIRECTORY_SEPARATOR . $subFolder;
-        }
-    }
+    $target = resolveMediaUploadTarget($rawFolder, $uploadToRoot);
+    $targetDir = $target['dir'];
+    $subFolder = $target['sub_folder'];
     
     if (!is_dir($targetDir)) {
-        mkdir($targetDir, 0755, true);
+        echo json_encode(['success' => false, 'error' => 'Не удалось создать папку для загрузки. Проверьте права на запись.']);
+        exit;
     }
     
     // 4. Обработка файла
     $file = $_FILES['carousel_file'];
-    $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+    $ext = strtolower(pathinfo((string)$file['name'], PATHINFO_EXTENSION));
     
-    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'svg', 'ico'])) {
+    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'svg', 'ico'], true)) {
         echo json_encode(['success' => false, 'error' => 'Запрещенный формат! Разрешены только JPG, PNG, WEBP, SVG, ICO.']);
         exit;
     }
@@ -1342,7 +1831,7 @@ function handleAjaxImageUpload(): void {
     $finfo = finfo_open(FILEINFO_MIME_TYPE);
     $mime = finfo_file($finfo, $file['tmp_name']);
     finfo_close($finfo);
-    if (stripos($mime, 'image/') !== 0) {
+    if (stripos((string)$mime, 'image/') !== 0) {
         echo json_encode(['success' => false, 'error' => 'Файл не является валидным изображением.']);
         exit;
     }
@@ -1357,43 +1846,12 @@ function handleAjaxImageUpload(): void {
         }
     }
     
-    // 5. Генерация имени
-    $prefix = !empty($subFolder) ? $subFolder : 'img';
-    $originalName = pathinfo($file['name'], PATHINFO_FILENAME);
-    $translitName = cms_transliterate($originalName);
-    $cleanName = preg_replace('/[^a-z0-9._-]/i', '', $translitName);
-    $cleanName = preg_replace('/_+/', '_', $cleanName);
-    $cleanName = trim($cleanName, '_');
-    
-    if ($cleanName === '' || mb_strlen($cleanName) > 50) { 
-        $cleanName = $prefix; 
-    }
-    
-    $potentialName = $cleanName . '.' . $ext;
-    $checkPath = $targetDir . DIRECTORY_SEPARATOR . $potentialName;
-    
-    if (!file_exists($checkPath)) {
-        $finalName = $potentialName;
-    } else {
-        $randomSalt = bin2hex(random_bytes(2)); 
-        $potentialName = $cleanName . '_' . $randomSalt . '.' . $ext;
-        $checkPath = $targetDir . DIRECTORY_SEPARATOR . $potentialName;
-        
-        if (file_exists($checkPath)) {
-            $randomSalt = bin2hex(random_bytes(2));
-            $potentialName = $cleanName . '_' . $randomSalt . '.' . $ext;
-        }
-        $finalName = $potentialName;
-    }
-    
+    // 5. Генерация имени и сохранение
+    $prefix = $subFolder !== '' ? $subFolder : 'img';
+    $originalName = pathinfo((string)$file['name'], PATHINFO_FILENAME);
+    $finalName = generateUploadedImageName($targetDir, $originalName, $ext, $prefix);
     $targetPath = $targetDir . DIRECTORY_SEPARATOR . $finalName;
-    
-    // 6. Формируем URL для ответа
-    if ($uploadToRoot) {
-        $relativeUrl = $finalName;
-    } else {
-        $relativeUrl = 'images/' . (!empty($subFolder) ? $subFolder . '/' : '') . $finalName;
-    }
+    $relativeUrl = $target['relative_base'] . $finalName;
     
     if (move_uploaded_file($file['tmp_name'], $targetPath)) {
         // Сообщаем ядру, что файл загружен
@@ -1405,6 +1863,110 @@ function handleAjaxImageUpload(): void {
     
     echo json_encode(['success' => false, 'error' => 'Не удалось сохранить файл. Проверьте права на запись.']);
     exit;
+}
+
+/**
+ * Скачивает изображение по ссылке и сохраняет его как обычную загрузку.
+ *
+ * MIME определяется по содержимому, расширение — по MIME, а не по URL.
+ * Для SVG дополнительно вызывается validateSvgContent().
+ *
+ * @param string $url Ссылка на изображение
+ * @return void
+ */
+function handleAjaxImageUploadFromUrl(string $url): void {
+    $url = trim($url);
+    if ($url === '') {
+        echo json_encode(['success' => false, 'error' => 'Укажите ссылку на изображение.']);
+        return;
+    }
+
+    $error = null;
+    $tmpPath = downloadRemoteImage($url, $error);
+    if ($tmpPath === null) {
+        echo json_encode(['success' => false, 'error' => $error ?: 'Не удалось скачать изображение по ссылке.']);
+        return;
+    }
+
+    $content = @file_get_contents($tmpPath);
+    if ($content === false || $content === '') {
+        @unlink($tmpPath);
+        echo json_encode(['success' => false, 'error' => 'Не удалось прочитать скачанное изображение.']);
+        return;
+    }
+
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime = $finfo ? strtolower((string)finfo_file($finfo, $tmpPath)) : '';
+    if ($finfo) {
+        finfo_close($finfo);
+    }
+
+    $mimeMap = [
+        'image/jpeg' => 'jpg',
+        'image/pjpeg' => 'jpg',
+        'image/jpg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'image/svg+xml' => 'svg',
+        'image/svg' => 'svg',
+        'image/x-icon' => 'ico',
+        'image/vnd.microsoft.icon' => 'ico',
+        'image/ico' => 'ico',
+        'image/icon' => 'ico',
+    ];
+
+    $ext = $mimeMap[$mime] ?? null;
+
+    // Некоторые сборки fileinfo отдают для SVG text/plain или text/xml.
+    // Тогда тип определяем по корневому элементу, а безопасность проверяем ниже.
+    if ($ext === null && preg_match('#^\s*(?:<\?xml[^>]*\?>\s*)?(?:<!--.*?-->\s*)*<svg[\s>]#is', $content)) {
+        $ext = 'svg';
+    }
+
+    if ($ext === null) {
+        @unlink($tmpPath);
+        echo json_encode(['success' => false, 'error' => 'Файл по ссылке не является изображением разрешённого формата (JPG, PNG, WEBP, SVG, ICO).']);
+        return;
+    }
+
+    if ($ext === 'svg') {
+        $svgError = validateSvgContent($content);
+        if ($svgError !== null) {
+            @unlink($tmpPath);
+            echo json_encode(['success' => false, 'error' => $svgError]);
+            return;
+        }
+    }
+
+    $rawFolder = isset($_POST['target_folder']) && is_string($_POST['target_folder']) ? $_POST['target_folder'] : '';
+    $uploadToRoot = isset($_POST['upload_to_root']) && $_POST['upload_to_root'] === '1';
+    $target = resolveMediaUploadTarget($rawFolder, $uploadToRoot);
+    $targetDir = $target['dir'];
+    $subFolder = $target['sub_folder'];
+
+    if (!is_dir($targetDir)) {
+        @unlink($tmpPath);
+        echo json_encode(['success' => false, 'error' => 'Не удалось создать папку для загрузки. Проверьте права на запись.']);
+        return;
+    }
+
+    $urlPath = (string)(parse_url($url, PHP_URL_PATH) ?? '');
+    $decodedBase = rawurldecode(basename($urlPath));
+    $originalName = pathinfo($decodedBase, PATHINFO_FILENAME);
+    $prefix = $subFolder !== '' ? $subFolder : 'img';
+    $finalName = generateUploadedImageName($targetDir, $originalName, $ext, $prefix);
+    $targetPath = $targetDir . DIRECTORY_SEPARATOR . $finalName;
+
+    if (!safeFileWrite($targetPath, $content)) {
+        @unlink($tmpPath);
+        echo json_encode(['success' => false, 'error' => 'Не удалось сохранить файл. Проверьте права на запись.']);
+        return;
+    }
+
+    @unlink($tmpPath);
+    do_action('after_file_upload', $targetPath);
+
+    echo json_encode(['success' => true, 'url' => $target['relative_base'] . $finalName]);
 }
 
 
