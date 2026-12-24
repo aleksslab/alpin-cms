@@ -1,7 +1,7 @@
 {
     "core": {
-        "version": "2.8.0",
-        "archive_url": "https:\/\/codeload.github.com\/AlekSSLab\/alpin-cms\/zip\/refs\/tags\/v2.8.0",
+        "version": "2.9.0",
+        "archive_url": "https:\/\/codeload.github.com\/AlekSSLab\/alpin-cms\/zip\/refs\/tags\/v2.9.0",
         "download_url": "https:\/\/github.com\/AlekSSLab\/alpin-cms\/releases\/latest"
     },
     "extensions": {

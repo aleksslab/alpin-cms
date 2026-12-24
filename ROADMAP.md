@@ -99,7 +99,7 @@
 - **WebP при загрузке** — автогенерация `.webp` рядом с jpg/png, подмена `src` на фронте через `mediaImageSrc()`, кнопка «Удалить все .webp», конвертация существующих. — `done (v1.8.0)`. В версии v2.0.0 вынесены в плагин.
 - **Lazy loading** — `loading="lazy"` + `decoding="async"` для контентных изображений (кроме hero, карусели, логотипа в хедере). — `done (v1.8.0)`
 - **AVIF** — конвертация в `.avif` (если PHP 8.1+ и GD/Imagick с AVIF). — `planned`
-- **Респонсив-версии изображений** — `image-320.webp`, `image-640.webp`, `image-1024.webp`, `srcset`/`sizes` в модулях и CSS-фонах (карточки, CTA, hero), настройка `media_responsive_enabled`. — `done (2.10.0, plugin 1.2.0)`
+- **Респонсив-версии изображений** — `image-320.webp`, `image-640.webp`, `image-1024.webp`, `srcset`/`sizes` в модулях и CSS-фонах (карточки, CTA, hero), настройка `media_responsive_enabled`. — `done (2.9.0, plugin 1.2.0)`
 
 ### Система
 
