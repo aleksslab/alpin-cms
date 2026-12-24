@@ -36,6 +36,21 @@ function handle_admin_post_actions(): void {
     }
     elseif (isset($_POST['save_menu']))       { $res = handleSaveMenu(); }
     elseif (isset($_POST['save_page']))       { $res = handleSavePage(); }
+    elseif (isset($_POST['export_page']))     { handleExportPage(); exit; }
+    elseif (isset($_POST['import_page'])) {
+        $res = handleImportPage();
+        if (!empty($res['success'])) {
+            setFlash($res['success']);
+            $target = !empty($res['id'])
+                ? '?tab=pages&action=edit&id=' . rawurlencode((string)$res['id'])
+                : '?tab=pages';
+            header('Location: ' . $target);
+        } else {
+            setFlash(!empty($res['error']) ? $res['error'] : 'Не удалось импортировать страницу.', 'error', 8);
+            header('Location: ?tab=pages');
+        }
+        exit;
+    }
     
     // --- ДАШБОРД ---
     elseif (isset($_POST['dashboard_save_widgets']))  { handleSaveDashboardWidgets(); exit; }

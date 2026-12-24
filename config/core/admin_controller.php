@@ -1063,10 +1063,12 @@ function handleSaveSettings(): array {
             setFlash('Настройки ' . $source . ' успешно сохранены!');
         }
         
-        // Проверяем, откуда пришел запрос (для возврата на нужную вкладку)
+        // Проверяем, откуда пришел запрос (для возврата на нужную вкладку
+        // и открытую секцию настроек)
         $returnUrl = $_POST['return_url'] ?? 'index.php?tab=config_vars';
-        // Валидация URL (защита от Open Redirect)
-        if (!preg_match('#^index\.php\?tab=[a-z_]+$#', $returnUrl)) {
+        // Валидация URL (защита от Open Redirect): только admin-вкладка
+        // и якорь секции настроек
+        if (!preg_match('~^index\.php\?tab=[a-z_]+(?:#section-[a-z0-9_-]+)?$~i', $returnUrl)) {
             $returnUrl = 'index.php?tab=config_vars';
         }
         
@@ -2542,6 +2544,551 @@ function handleClonePage(): void {
     
     header('Location: ?tab=pages');
     exit;
+}
+
+/**
+ * Убирает из данных страницы служебные поля перед экспортом и импортом.
+ *
+ * Не переносятся история slug, ключ истории, preview-токен и временные
+ * идентификаторы конструктора `_jsId` (они генерируются заново).
+ *
+ * @param array $page Данные страницы
+ * @return array Очищенные данные
+ */
+function stripPageServiceFields(array $page): array {
+    unset($page['history_key'], $page['preview_token'], $page['slug_history']);
+
+    if (isset($page['rows']) && is_array($page['rows'])) {
+        $stripJsIds = function ($value) use (&$stripJsIds) {
+            if (!is_array($value)) {
+                return $value;
+            }
+            foreach ($value as $key => $item) {
+                if ($key === '_jsId') {
+                    unset($value[$key]);
+                    continue;
+                }
+                if (is_array($item)) {
+                    $value[$key] = $stripJsIds($item);
+                }
+            }
+            return $value;
+        };
+        $page['rows'] = $stripJsIds($page['rows']);
+    }
+
+    return $page;
+}
+
+/**
+ * Собирает зависимости страницы по модулям из её рядов.
+ *
+ * Возвращает карту `id модуля => [name, version]`, отсортированную по ID.
+ * Версия берётся из установленного модуля на момент экспорта.
+ *
+ * @param array $rows Ряды конструктора страницы
+ * @return array Карта зависимостей
+ */
+function collectPageModuleDependencies(array $rows): array {
+    $modulesData = getModulesData();
+    $dependencies = [];
+
+    foreach ($rows as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $columns = $row['columns'] ?? [];
+        if (!is_array($columns)) {
+            continue;
+        }
+        foreach ($columns as $column) {
+            if (!is_array($column)) {
+                continue;
+            }
+            $modules = $column['modules'] ?? [];
+            if (!is_array($modules)) {
+                continue;
+            }
+            foreach ($modules as $module) {
+                if (!is_array($module)) {
+                    continue;
+                }
+                $type = isset($module['type']) && is_string($module['type']) ? trim($module['type']) : '';
+                if ($type === '' || isset($dependencies[$type])) {
+                    continue;
+                }
+                $meta = isset($modulesData[$type]) && is_array($modulesData[$type]) ? $modulesData[$type] : [];
+                $dependencies[$type] = [
+                    'name' => (string)($meta['name'] ?? $type),
+                    'version' => (string)($meta['version'] ?? ''),
+                ];
+            }
+        }
+    }
+
+    ksort($dependencies);
+    return $dependencies;
+}
+
+/**
+ * Проверяет, что все модули из импортируемой страницы установлены
+ * и их версии не ниже требуемых.
+ *
+ * @param array $dependencies Карта `id => [name, version]`
+ * @return string Текст ошибки или пустая строка, если всё подходит
+ */
+function validatePageModuleDependencies(array $dependencies): string {
+    if (empty($dependencies)) {
+        return '';
+    }
+
+    $modulesData = getModulesData();
+    $missing = [];
+    $outdated = [];
+
+    foreach ($dependencies as $type => $dependency) {
+        $requiredVersion = is_array($dependency) ? (string)($dependency['version'] ?? '') : '';
+        $exportedName = is_array($dependency) ? trim((string)($dependency['name'] ?? '')) : '';
+        $installed = isset($modulesData[$type]) && is_array($modulesData[$type]) ? $modulesData[$type] : null;
+
+        if ($installed === null || !isModuleInstalled($type)) {
+            $missing[] = $exportedName !== '' ? $exportedName . ' (' . $type . ')' : $type;
+            continue;
+        }
+
+        $installedVersion = (string)($installed['version'] ?? '');
+        if ($requiredVersion !== '' && ($installedVersion === '' || version_compare($installedVersion, $requiredVersion, '<'))) {
+            $name = trim((string)($installed['name'] ?? $exportedName));
+            $label = $name !== '' ? $name . ' (' . $type . ')' : $type;
+            $outdated[] = $label . ': установлена ' . ($installedVersion !== '' ? $installedVersion : 'не указана')
+                . ', требуется ' . $requiredVersion;
+        }
+    }
+
+    $errors = [];
+    if (!empty($missing)) {
+        $errors[] = 'Не установлены модули: ' . implode(', ', $missing) . '. Установите их и повторите импорт.';
+    }
+    if (!empty($outdated)) {
+        $errors[] = 'Нужно обновить модули: ' . implode('; ', $outdated) . '.';
+    }
+
+    return implode(' ', $errors);
+}
+
+/**
+ * Разбирает и проверяет JSON страницы для импорта.
+ *
+ * Принимает конверт `format: alpin-page` (версия 1) или «сырой» JSON
+ * страницы. Проверяет заголовок и структуру `rows → columns → modules`.
+ *
+ * @param string $raw Содержимое загруженного файла
+ * @return array ['page' => array|null, 'error' => string]
+ */
+function parseImportedPage(string $raw): array {
+    if (strncmp($raw, "\xEF\xBB\xBF", 3) === 0) {
+        $raw = substr($raw, 3);
+    }
+
+    $raw = trim($raw);
+    if ($raw === '') {
+        return ['page' => null, 'error' => 'Файл пуст.'];
+    }
+
+    $decoded = json_decode($raw);
+    if (json_last_error() !== JSON_ERROR_NONE || !($decoded instanceof stdClass)) {
+        return ['page' => null, 'error' => 'Файл не является корректным JSON-объектом.'];
+    }
+
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        return ['page' => null, 'error' => 'Не удалось прочитать данные страницы из файла.'];
+    }
+
+    // Требования из конверта: id модуля => [name, version].
+    // Используются только для проверки при импорте, данные страницы важнее.
+    $requiredDependencies = [];
+    if (isset($data['dependencies']) && is_array($data['dependencies'])) {
+        $modules = $data['dependencies']['modules'] ?? [];
+        if (is_array($modules)) {
+            foreach ($modules as $moduleId => $dependency) {
+                if (!is_string($moduleId) || !isValidId($moduleId)) {
+                    continue;
+                }
+                $dependency = is_array($dependency) ? $dependency : [];
+                $name = isset($dependency['name']) && is_string($dependency['name'])
+                    ? trim($dependency['name'])
+                    : $moduleId;
+                $version = isset($dependency['version']) && is_string($dependency['version'])
+                    ? trim($dependency['version'])
+                    : '';
+                $requiredDependencies[$moduleId] = [
+                    'name' => $name,
+                    'version' => $version,
+                ];
+            }
+        }
+    }
+
+    if (array_key_exists('format', $data)) {
+        if ($data['format'] !== 'alpin-page') {
+            return ['page' => null, 'error' => 'Неизвестный формат файла: ожидается экспорт страницы AlPin CMS.'];
+        }
+        $formatVersion = $data['format_version'] ?? 1;
+        if (!is_int($formatVersion) && !(is_string($formatVersion) && ctype_digit($formatVersion))) {
+            return ['page' => null, 'error' => 'Некорректная версия формата файла.'];
+        }
+        if ((int)$formatVersion !== 1) {
+            return ['page' => null, 'error' => 'Версия формата файла не поддерживается.'];
+        }
+        if (!isset($data['page']) || !is_array($data['page'])) {
+            return ['page' => null, 'error' => 'Файл не содержит данных страницы.'];
+        }
+        $page = $data['page'];
+    } else {
+        $page = $data;
+    }
+
+    $title = isset($page['title']) && is_string($page['title']) ? trim($page['title']) : '';
+    if ($title === '') {
+        return ['page' => null, 'error' => 'В файле не указан заголовок страницы (title).'];
+    }
+
+    if (isset($page['meta']) && !is_array($page['meta'])) {
+        return ['page' => null, 'error' => 'Поле meta должно быть объектом.'];
+    }
+
+    if (!isset($page['rows']) || !is_array($page['rows'])) {
+        return ['page' => null, 'error' => 'Структура страницы повреждена: отсутствует массив rows.'];
+    }
+
+    $rowNumber = 0;
+    foreach ($page['rows'] as $row) {
+        $rowNumber++;
+        if (!is_array($row)) {
+            return ['page' => null, 'error' => 'Строка ' . $rowNumber . ' повреждена: ожидается объект.'];
+        }
+        if (!isset($row['columns']) || !is_array($row['columns'])) {
+            return ['page' => null, 'error' => 'Строка ' . $rowNumber . ' повреждена: отсутствует массив columns.'];
+        }
+
+        $columnNumber = 0;
+        foreach ($row['columns'] as $column) {
+            $columnNumber++;
+            if (!is_array($column)) {
+                return ['page' => null, 'error' => 'Колонка ' . $columnNumber . ' в строке ' . $rowNumber . ' повреждена: ожидается объект.'];
+            }
+            if (!isset($column['modules']) || !is_array($column['modules'])) {
+                return ['page' => null, 'error' => 'Колонка ' . $columnNumber . ' в строке ' . $rowNumber . ' повреждена: отсутствует массив modules.'];
+            }
+
+            $moduleNumber = 0;
+            foreach ($column['modules'] as $module) {
+                $moduleNumber++;
+                if (!is_array($module)) {
+                    return ['page' => null, 'error' => 'Модуль ' . $moduleNumber . ' в строке ' . $rowNumber . ' повреждён: ожидается объект.'];
+                }
+                $type = isset($module['type']) && is_string($module['type']) ? trim($module['type']) : '';
+                if ($type === '' || !isValidId($type)) {
+                    return ['page' => null, 'error' => 'Модуль ' . $moduleNumber . ' в строке ' . $rowNumber . ' имеет некорректный тип.'];
+                }
+            }
+        }
+    }
+
+    return ['page' => $page, 'error' => '', 'dependencies' => $requiredDependencies];
+}
+
+/**
+ * Объединяет зависимости из rows с требованиями из конверта экспорта.
+ *
+ * Версии из конверта считаются минимально допустимыми; для модулей, которых
+ * в конверте нет, требование по версии не задаётся. Состав берётся по rows,
+ * поэтому лишние записи из конверта не блокируют импорт.
+ *
+ * @param array $pageDependencies     Зависимости, найденные в rows
+ * @param array $requiredDependencies Требования из конверта
+ * @return array Карта `id => [name, version]`
+ */
+function mergePageModuleDependencies(array $pageDependencies, array $requiredDependencies): array {
+    $dependencies = [];
+
+    foreach ($pageDependencies as $type => $dependency) {
+        $required = isset($requiredDependencies[$type]) && is_array($requiredDependencies[$type])
+            ? $requiredDependencies[$type]
+            : [];
+
+        $name = trim((string)($required['name'] ?? ''));
+        if ($name === '') {
+            $name = trim((string)($dependency['name'] ?? $type));
+        }
+
+        $dependencies[$type] = [
+            'name' => $name !== '' ? $name : $type,
+            'version' => trim((string)($required['version'] ?? '')),
+        ];
+    }
+
+    return $dependencies;
+}
+
+/**
+ * Подбирает уникальный ID и slug для импортированной страницы.
+ *
+ * База берётся из slug или ID исходной страницы, результат получает
+ * суффикс `-import` (при занятости — `-import-2`, `-import-3` и т. д.).
+ *
+ * @param array $page Данные импортируемой страницы
+ * @return string Свободный ID для новой страницы
+ */
+function generateImportedPageId(array $page): string {
+    $source = '';
+    foreach (['slug', 'id'] as $key) {
+        if (isset($page[$key]) && is_string($page[$key]) && trim($page[$key]) !== '') {
+            $source = trim($page[$key]);
+            break;
+        }
+    }
+
+    $base = strtolower($source);
+    $base = preg_replace('/[^a-z0-9_-]+/', '-', $base);
+    $base = trim((string)$base, '-_');
+    if (strlen($base) > 60) {
+        $base = rtrim(substr($base, 0, 60), '-_');
+    }
+    if ($base === '') {
+        $base = 'page';
+    }
+
+    $candidate = $base . '-import';
+    $suffix = 2;
+    while (file_exists(DATA_DIR . 'pages/' . $candidate . '.json')) {
+        $candidate = $base . '-import-' . $suffix;
+        $suffix++;
+    }
+
+    return $candidate;
+}
+
+/**
+ * Собирает данные новой страницы из импортированного JSON.
+ *
+ * Страница всегда создаётся черновиком с новым ID/slug; даты публикации,
+ * история и preview-токен не переносятся. Неизвестный шаблон заменяется
+ * на `full-width`.
+ *
+ * @param array  $source Исходные данные из файла
+ * @param string $newId  Новый ID и slug страницы
+ * @return array Данные для savePageData()
+ */
+function buildImportedPageData(array $source, string $newId): array {
+    $template = isset($source['template']) && is_string($source['template']) ? trim($source['template']) : 'full-width';
+    if ($template === '' || !isValidId($template) || loadTemplate($template) === null) {
+        $template = 'full-width';
+    }
+
+    $meta = isset($source['meta']) && is_array($source['meta']) ? $source['meta'] : [];
+    if (!isset($meta['description']) || !is_string($meta['description'])) {
+        $meta['description'] = '';
+    }
+    if (!isset($meta['keywords']) || !is_string($meta['keywords'])) {
+        $meta['keywords'] = '';
+    }
+    $meta['description'] = trim($meta['description']);
+    $meta['keywords'] = trim($meta['keywords']);
+
+    $showHeader = array_key_exists('show_header', $source) ? (bool)$source['show_header'] : true;
+    $showFooter = array_key_exists('show_footer', $source) ? (bool)$source['show_footer'] : true;
+
+    $page = [
+        'id' => $newId,
+        'title' => trim((string)$source['title']),
+        'slug' => $newId,
+        'template' => $template,
+        'status' => 'draft',
+        'publish_at' => null,
+        'unpublish_at' => null,
+        'meta' => $meta,
+        'show_header' => $showHeader,
+        'show_footer' => $showFooter,
+        'rows' => isset($source['rows']) && is_array($source['rows']) ? $source['rows'] : [],
+    ];
+
+    foreach (['custom_header', 'custom_footer'] as $key) {
+        if (isset($source[$key]) && is_string($source[$key]) && $source[$key] !== '') {
+            $page[$key] = $source[$key];
+        }
+    }
+
+    return stripPageServiceFields($page);
+}
+
+/**
+ * Экспортирует страницу в JSON-конверт с зависимостями.
+ *
+ * Отдаёт файл с заголовком Content-Disposition: attachment. Вызывается
+ * POST-полем `export_page` и `id`; CSRF проверяется общим барьером.
+ *
+ * @return void
+ */
+function handleExportPage(): void {
+    $pageId = isset($_POST['id']) && is_string($_POST['id']) ? trim($_POST['id']) : '';
+    if ($pageId === '' || !isValidId($pageId)) {
+        setFlash('Ошибка: неверный ID страницы.', 'error', 8);
+        header('Location: index.php?tab=pages');
+        exit;
+    }
+
+    $page = loadPageById($pageId);
+    if (!$page) {
+        setFlash('Ошибка: страница не найдена.', 'error', 8);
+        header('Location: index.php?tab=pages');
+        exit;
+    }
+
+    $cleanPage = stripPageServiceFields($page);
+    $dependencies = collectPageModuleDependencies(isset($page['rows']) && is_array($page['rows']) ? $page['rows'] : []);
+    $payload = [
+        'format' => 'alpin-page',
+        'format_version' => 1,
+        'cms_version' => defined('CMS_VERSION') ? CMS_VERSION : '',
+        'exported_at' => gmdate('c'),
+        'dependencies' => [
+            'modules' => empty($dependencies) ? new stdClass() : $dependencies,
+        ],
+        'page' => $cleanPage,
+    ];
+
+    $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+    if ($json === false) {
+        logAction('page_export', 'Ошибка экспорта страницы в JSON (ID: ' . $pageId . ')', 'ERROR');
+        setFlash('Не удалось сформировать JSON страницы.', 'error', 8);
+        header('Location: index.php?tab=pages');
+        exit;
+    }
+
+    $fileBase = preg_replace('/[^a-z0-9_-]+/i', '-', (string)($page['id'] ?? $pageId));
+    $fileBase = trim((string)$fileBase, '-_');
+    if ($fileBase === '') {
+        $fileBase = 'page';
+    }
+    $filename = 'alpin-page-' . $fileBase . '-' . date('Ymd-His') . '.json';
+
+    logAction('page_export', 'Страница "' . ($page['title'] ?? $pageId) . '" экспортирована в JSON (ID: ' . $pageId . ')', 'INFO');
+
+    while (ob_get_level()) {
+        ob_end_clean();
+    }
+
+    header('Content-Description: File Transfer');
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Content-Transfer-Encoding: binary');
+    header('Expires: 0');
+    header('Cache-Control: no-store, max-age=0, must-revalidate');
+    header('Pragma: public');
+    header('Content-Length: ' . strlen($json));
+
+    echo $json;
+    exit;
+}
+
+/**
+ * Импортирует страницу из загруженного JSON-файла.
+ *
+ * Создаёт черновик с уникальным ID/slug, проверяет установку и версии
+ * модулей из rows, проходит хуки сохранения страницы и сбрасывает кеш.
+ *
+ * @return array ['success' => string, 'error' => string, 'id' => string]
+ */
+function handleImportPage(): array {
+    if (empty($_FILES['page_file']) || !is_array($_FILES['page_file'])) {
+        return ['success' => '', 'error' => 'Файл страницы не выбран.', 'id' => ''];
+    }
+
+    $file = $_FILES['page_file'];
+    $errorCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($errorCode !== UPLOAD_ERR_OK) {
+        $uploadErrors = [
+            UPLOAD_ERR_INI_SIZE   => 'Файл превышает допустимый размер загрузки на сервере.',
+            UPLOAD_ERR_FORM_SIZE  => 'Файл слишком большой.',
+            UPLOAD_ERR_PARTIAL    => 'Файл загружен не полностью.',
+            UPLOAD_ERR_NO_FILE    => 'Файл страницы не выбран.',
+            UPLOAD_ERR_NO_TMP_DIR => 'На сервере нет временной папки для загрузки.',
+            UPLOAD_ERR_CANT_WRITE => 'Не удалось записать файл на диск сервера.',
+            UPLOAD_ERR_EXTENSION  => 'Загрузка файла остановлена расширением PHP.',
+        ];
+        return [
+            'success' => '',
+            'error' => $uploadErrors[$errorCode] ?? 'Не удалось загрузить файл страницы.',
+            'id' => '',
+        ];
+    }
+
+    $tmpName = (string)($file['tmp_name'] ?? '');
+    if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+        return ['success' => '', 'error' => 'Файл не был загружен через форму.', 'id' => ''];
+    }
+
+    $originalName = (string)($file['name'] ?? '');
+    if (strtolower((string)pathinfo($originalName, PATHINFO_EXTENSION)) !== 'json') {
+        return ['success' => '', 'error' => 'Файл должен быть в формате JSON (.json).', 'id' => ''];
+    }
+
+    $size = (int)($file['size'] ?? 0);
+    if ($size <= 0) {
+        return ['success' => '', 'error' => 'Файл пуст.', 'id' => ''];
+    }
+    if ($size > 2 * 1024 * 1024) {
+        return ['success' => '', 'error' => 'Файл слишком большой: максимум 2 МБ.', 'id' => ''];
+    }
+
+    $raw = @file_get_contents($tmpName);
+    if ($raw === false) {
+        return ['success' => '', 'error' => 'Не удалось прочитать загруженный файл.', 'id' => ''];
+    }
+
+    $parsed = parseImportedPage($raw);
+    if ($parsed['error'] !== '' || !is_array($parsed['page'])) {
+        $message = $parsed['error'] !== '' ? $parsed['error'] : 'Некорректный файл страницы.';
+        logAction('page_import', 'Ошибка импорта страницы: ' . $message, 'ERROR');
+        return ['success' => '', 'error' => $message, 'id' => ''];
+    }
+
+    $sourcePage = $parsed['page'];
+    $requiredDependencies = isset($parsed['dependencies']) && is_array($parsed['dependencies'])
+        ? $parsed['dependencies']
+        : [];
+    $pageDependencies = collectPageModuleDependencies($sourcePage['rows']);
+    $dependencies = mergePageModuleDependencies($pageDependencies, $requiredDependencies);
+    $dependencyError = validatePageModuleDependencies($dependencies);
+    if ($dependencyError !== '') {
+        logAction('page_import', 'Импорт страницы отклонён: ' . $dependencyError, 'ERROR');
+        return ['success' => '', 'error' => $dependencyError, 'id' => ''];
+    }
+
+    $newId = generateImportedPageId($sourcePage);
+    $newPage = buildImportedPageData($sourcePage, $newId);
+
+    // Те же хуки, что и при обычном создании страницы (oldPage = null).
+    $newPage = apply_filters('page_data_before_save', $newPage, $newId, null);
+    do_action('page_before_save', $newId, $newPage, null);
+
+    if (!savePageData($newId, $newPage)) {
+        logAction('page_import', 'Ошибка записи импортированной страницы (ID: ' . $newId . ')', 'ERROR');
+        return ['success' => '', 'error' => 'Не удалось сохранить импортированную страницу. Проверьте права на запись.', 'id' => ''];
+    }
+
+    clearPageCacheById($newId);
+    do_action('page_saved', $newId, $newPage, null);
+
+    logAction('page_import', 'Страница "' . $newPage['title'] . '" импортирована из JSON (ID: ' . $newId . ')', 'INFO');
+
+    return [
+        'success' => 'Страница "' . $newPage['title'] . '" импортирована как черновик (ID: ' . $newId . ').',
+        'error' => '',
+        'id' => $newId,
+    ];
 }
 
 /**

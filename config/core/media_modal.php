@@ -58,13 +58,13 @@ foreach ($files as $file) {
                         <span class="icon-plus text-base"></span>
                     </div>
                     <div class="modal-upload-text-block">
-                        <p class="text-xs font-bold text-slate-700 my-1">Перетащите изображение сюда, нажмите или загрузите по ссылке</p>
+                        <p class="text-xs font-bold text-slate-700 my-1">Перетащите изображения сюда, нажмите или загрузите по ссылке</p>
                         <p class="text-[10px] text-slate-400 my-1" style="margin-bottom: .25rem;">Разрешенные типы файлов: JPG, PNG, WEBP, SVG, ICO</p>
                     </div>
                 </div>
                 <label class="modal-upload-btn-action">
-                    Обзор...
-                    <input type="file" id="modal-file-input" onchange="uploadImageFromDevice()" class="hidden" accept="image/*">
+                    <span id="js-modal-upload-label">Обзор...</span>
+                    <input type="file" id="modal-file-input" onchange="uploadImageFromDevice()" class="hidden" accept="image/*" multiple>
                 </label>
             </div>
             <div class="modal-upload-url-row">
@@ -80,9 +80,16 @@ foreach ($files as $file) {
         </div>
 
         <div class="media-scroll-zone">
-            <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                Доступные файлы (<?php echo $scanRoot ? 'корень сайта' : $displayPath; ?>)
-            </h4>
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
+                <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Доступные файлы (<?php echo e($scanRoot ? 'корень сайта' : $displayPath); ?>)
+                    <span id="js-media-count" class="normal-case tracking-normal font-semibold">Файлов: <?php echo count($serverImages); ?></span>
+                </h4>
+                <div class="relative w-full sm:w-56">
+                    <span class="icon-search absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none"></span>
+                    <input type="search" id="js-media-search" class="w-full h-8 pl-8 pr-3 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[var(--primary-color)]" placeholder="Поиск по имени файла" autocomplete="off" aria-label="Поиск по имени файла">
+                </div>
+            </div>
             <div id="media-grid" class="media-preview-grid">
                 <?php if (empty($serverImages)): ?>
                     <p id="empty-grid-msg" class="text-slate-400 text-xs col-span-full py-12 text-center w-full block">Изображений в этой папке пока нет.</p>
@@ -92,7 +99,7 @@ foreach ($files as $file) {
                         $displayExt = strtoupper($ext);
                     ?>
                         <div class="media-preview-item group js-media-item" data-url="<?php echo e($imgUrl); ?>">
-                            <img src="<?php echo $scanRoot ? '/' : '../'; ?><?php echo e($imgUrl); ?>" class="w-full h-full object-contain group-hover:scale-105 transition-all duration-300">
+                            <img src="<?php echo $scanRoot ? '/' : '../'; ?><?php echo e($imgUrl); ?>" alt="<?php echo e(basename($imgUrl)); ?>" loading="lazy" decoding="async" class="w-full h-full object-contain group-hover:scale-105 transition-all duration-300">
                             <!-- Плашка с расширением -->
                             <div class="absolute bottom-2 right-2 bg-black/70 text-white text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm">
                                 <?php echo e($displayExt); ?>
@@ -105,6 +112,7 @@ foreach ($files as $file) {
                         </div>
                     <?php endforeach; ?>
                 <?php endif; ?>
+                <p id="js-media-no-results" class="hidden text-slate-400 text-xs col-span-full py-12 text-center w-full">Ничего не найдено.</p>
             </div>
         </div>
 

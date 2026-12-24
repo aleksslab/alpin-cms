@@ -69,10 +69,10 @@ $formActionUrl = '?tab=pages&action=' . $formAction . ($isEdit ? '&id=' . $pageI
         <span class="icon-arrow-left text-lg"></span>
     </a>
     <div>
-        <h1 class="text-3xl font-bold text-slate-800 mb-2">
+        <h1 class="text-3xl font-bold text-slate-800 mb-2 flex flex-col items-start gap-2">
             <span><?php echo e($formTitle); ?></span>
             <?php if ($isEdit && !empty($pageTitle)): ?>
-                <span class="text-base font-medium text-slate-400 bg-slate-100 px-4 py-1.5 rounded-full">
+                <span class="text-base font-medium text-slate-500 bg-slate-100 px-4 py-1.5 rounded-full max-w-full break-words leading-snug">
                     <?php echo e($pageTitle); ?>
                 </span>
             <?php endif; ?>
@@ -161,27 +161,27 @@ $formActionUrl = '?tab=pages&action=' . $formAction . ($isEdit ? '&id=' . $pageI
                         <div class="editor-field">
                             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Статус публикации</label>
 
-                            <div class="flex flex-wrap gap-2 mb-4">
-                                <label class="js-status-radio inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-[var(--primary-color)] transition-all <?php echo $statusForUi === 'draft' ? 'border-[var(--primary-color)] bg-emerald-50/30' : ''; ?>">
+                            <div class="grid grid-cols-2 gap-2 mb-4 lg:flex lg:flex-wrap">
+                                <label class="js-status-radio min-w-0 inline-flex flex-col sm:flex-row items-center justify-center text-center sm:text-left gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-[var(--primary-color)] transition-all <?php echo $statusForUi === 'draft' ? 'border-[var(--primary-color)] bg-emerald-50/30' : ''; ?>">
                                     <input type="radio" name="status" value="draft" <?php echo $statusForUi === 'draft' ? 'checked' : ''; ?> class="w-4 h-4 text-[var(--primary-color)] flex-shrink-0" onchange="toggleStatusFields()">
-                                    <span class="text-sm font-medium text-slate-700 whitespace-nowrap">Черновик</span>
+                                    <span class="min-w-0 text-[11px] sm:text-sm font-medium text-slate-700 leading-tight break-words">Черновик</span>
                                 </label>
 
                                 <?php if ($schedulingEnabled): ?>
-                                <label class="js-status-radio inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-[var(--primary-color)] transition-all <?php echo $statusForUi === 'scheduled' ? 'border-[var(--primary-color)] bg-emerald-50/30' : ''; ?>">
+                                <label class="js-status-radio min-w-0 inline-flex flex-col sm:flex-row items-center justify-center text-center sm:text-left gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-[var(--primary-color)] transition-all <?php echo $statusForUi === 'scheduled' ? 'border-[var(--primary-color)] bg-emerald-50/30' : ''; ?>">
                                     <input type="radio" name="status" value="scheduled" <?php echo $statusForUi === 'scheduled' ? 'checked' : ''; ?> class="w-4 h-4 text-[var(--primary-color)] flex-shrink-0" onchange="toggleStatusFields()">
-                                    <span class="text-sm font-medium text-slate-700 whitespace-nowrap">По расписанию</span>
+                                    <span class="min-w-0 text-[11px] sm:text-sm font-medium text-slate-700 leading-tight break-words">По расписанию</span>
                                 </label>
                                 <?php endif; ?>
 
-                                <label class="js-status-radio inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-[var(--primary-color)] transition-all <?php echo $statusForUi === 'published' ? 'border-[var(--primary-color)] bg-emerald-50/30' : ''; ?>">
+                                <label class="js-status-radio min-w-0 inline-flex flex-col sm:flex-row items-center justify-center text-center sm:text-left gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-[var(--primary-color)] transition-all <?php echo $statusForUi === 'published' ? 'border-[var(--primary-color)] bg-emerald-50/30' : ''; ?>">
                                     <input type="radio" name="status" value="published" <?php echo $statusForUi === 'published' ? 'checked' : ''; ?> class="w-4 h-4 text-[var(--primary-color)] flex-shrink-0" onchange="toggleStatusFields()">
-                                    <span class="text-sm font-medium text-slate-700 whitespace-nowrap">Опубликована</span>
+                                    <span class="min-w-0 text-[11px] sm:text-sm font-medium text-slate-700 leading-tight break-words">Опубли&shy;кована</span>
                                 </label>
 
-                                <label class="js-status-radio inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-[var(--primary-color)] transition-all <?php echo $statusForUi === 'archived' ? 'border-[var(--primary-color)] bg-emerald-50/30' : ''; ?>">
+                                <label class="js-status-radio min-w-0 inline-flex flex-col sm:flex-row items-center justify-center text-center sm:text-left gap-1 sm:gap-2 px-1 sm:px-3 py-2 sm:py-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-[var(--primary-color)] transition-all <?php echo $statusForUi === 'archived' ? 'border-[var(--primary-color)] bg-emerald-50/30' : ''; ?>">
                                     <input type="radio" name="status" value="archived" <?php echo $statusForUi === 'archived' ? 'checked' : ''; ?> class="w-4 h-4 text-[var(--primary-color)] flex-shrink-0" onchange="toggleStatusFields()">
-                                    <span class="text-sm font-medium text-slate-700 whitespace-nowrap">Снята с публикации</span>
+                                    <span class="min-w-0 text-[11px] sm:text-sm font-medium text-slate-700 leading-tight break-words">Снята с публикации</span>
                                 </label>
                             </div>
 
@@ -295,14 +295,16 @@ $formActionUrl = '?tab=pages&action=' . $formAction . ($isEdit ? '&id=' . $pageI
     </div>
     <!-- ===== КОНЕЦ АККОРДЕОНА ===== -->
     
-    <div class="pt-6 border-t border-slate-100 flex flex-col sm:flex-row gap-4 justify-between items-center">
-        <a href="?tab=pages" id="page-cancel-link" class="w-full sm:w-auto px-6 py-4 border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all text-center">Отмена</a>
-        <span class="js-unsaved-indicator hidden text-xs font-semibold text-amber-600 inline-flex items-center gap-1.5" role="status" aria-live="polite">
+    <div id="js-page-save-bar" class="sticky bottom-0 z-40 -mx-6 md:-mx-10 -mb-6 md:-mb-10 px-6 md:px-10 pt-2.5 flex items-center justify-between gap-3 bg-white border-t border-slate-200 rounded-b-[2.5rem] shadow-[0_-8px_24px_-16px_rgba(15,23,42,0.25)]"
+         style="padding-bottom: calc(0.625rem + env(safe-area-inset-bottom));">
+        <a href="?tab=pages" id="page-cancel-link" class="flex-1 sm:flex-none px-5 py-2.5 border border-slate-200 text-slate-700 text-sm font-bold rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all text-center whitespace-nowrap">Отмена</a>
+        <span class="js-unsaved-indicator hidden inline-flex absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-full shadow-sm items-center gap-1.5 whitespace-nowrap" role="status" aria-live="polite">
             <span class="w-2 h-2 rounded-full bg-amber-500"></span>
             Изменено, не сохранено
         </span>
-        <button type="submit" class="w-full sm:w-auto bg-[var(--primary-color)] text-white font-bold px-8 py-4 rounded-xl hover:bg-[var(--primary-dark)] transition-all shadow-lg shadow-[var(--primary-color)]/20 text-base">
-            <?php echo e($submitButtonText); ?>
+        <button type="submit" class="flex-1 sm:flex-none bg-[var(--primary-color)] text-white font-bold px-6 sm:px-8 py-2.5 rounded-xl hover:bg-[var(--primary-dark)] transition-all shadow-lg shadow-[var(--primary-color)]/20 text-sm whitespace-nowrap">
+            <span class="sm:hidden"><?php echo e($isEdit ? 'Сохранить' : 'Создать'); ?></span>
+            <span class="hidden sm:inline"><?php echo e($submitButtonText); ?></span>
         </button>
     </div>
 </form>

@@ -439,11 +439,23 @@
         "media-optimization": {
             "type": "plugin",
             "name": "Медиа (WebP)",
-            "description": "Конвертация изображений в WebP, статистика и массовая обработка.",
+            "description": "Конвертация изображений в WebP, респонсив-версии, статистика и массовая обработка.",
             "version": "1.0.3",
             "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_media-optimization.zip",
             "sha256": "4f73518d3b2aa234375947bc1248aef2aaf2dfad5756ef044efdf4a0a1ab0b20",
             "versions": [
+                {
+                    "version": "1.2.0",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_media-optimization-1.2.0.zip",
+                    "sha256": "2e0ae0ebcad781707f6095acc866bce96c91cb2a0eabfbfc2371f8a94ed09d66",
+                    "min_core": "2.7.0"
+                },
+                {
+                    "version": "1.1.0",
+                    "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_media-optimization-1.1.0.zip",
+                    "sha256": "25d75fdb28538744ca92ebeeb1f14469e9392daa4e84d6ed72a542a2c9c8514c",
+                    "min_core": "2.7.0"
+                },
                 {
                     "version": "1.0.4",
                     "download_url": "https:\/\/raw.githubusercontent.com\/AlekSSLab\/alpin-cms\/main\/catalog\/plg_media-optimization-1.0.4.zip",

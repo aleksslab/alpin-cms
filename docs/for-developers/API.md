@@ -442,11 +442,14 @@ slug и ID (до 100 символов). `$sort` — порядок: `date` (по
 черновики → снятые). `$order` — направление `asc` / `desc`; пустая строка —
 по дате `desc` (свежие сверху), для остальных `asc`. Внутри равных
 заголовков и статусов — свежие сверху. Фильтры и сортировка применяются
-до пагинации.
+до пагинации. В каждой странице возвращается `mtime` (метка изменения),
+а в `statusCounts` — счётчики всех страниц по статусам (как у
+`getPagesStatusCounts()`), посчитанные за один проход.
 
 ```php
 $result = getPagesListPaginated(1, 25);
-// ['pages' => [...], 'total' => 100, 'page' => 1, 'totalPages' => 4]
+// ['pages' => [...], 'total' => 100, 'page' => 1, 'totalPages' => 4,
+//  'statusCounts' => ['all' => 100, 'published' => 80, ...]]
 
 $result = getPagesListPaginated(1, 25, 'published', 'доставка', 'title', 'asc');
 ```
@@ -941,6 +944,37 @@ JSON-объект верхнего уровня (UTF-8, BOM допускаетс
 
 **Сохранение** `rows`/`columns`/`modules`.  
 **Сброс кеша** страницы через `clearPageCacheById($id)`.
+
+---
+
+### `handleExportPage(): void`
+
+**Экспортирует страницу** в JSON-конверт (`Content-Disposition: attachment`).
+Вызывается POST-полями `export_page=1` и `id`; CSRF проверяется общим барьером.
+Формат: `format: "alpin-page"`, `format_version: 1`, `cms_version`,
+`exported_at`, `dependencies.modules` (`id => {name, version}`) и `page`.
+Перед экспортом `stripPageServiceFields()` убирает `history_key`,
+`preview_token`, `slug_history` и служебные `_jsId`; зависимости собирает
+`collectPageModuleDependencies()`.
+
+---
+
+### `handleImportPage(): array`
+
+**Импортирует страницу** из поля `page_file` (multipart, `.json`, до 2 МБ),
+POST-поле `import_page=1`. Принимает конверт `alpin-page` версии 1 или «сырой»
+JSON страницы. `parseImportedPage()` проверяет JSON, `title`, `meta` и структуру
+`rows → columns → modules`; требования по версиям модулей берутся из конверта
+и объединяются с модулями из `rows` (`mergePageModuleDependencies()`).
+`validatePageModuleDependencies()` требует, чтобы модуль был установлен
+(`isModuleInstalled()`) и его версия была не ниже требуемой.
+
+Страница создаётся черновиком с новым ID/slug (`generateImportedPageId()`:
+`{slug}-import`, затем `-import-2` и далее); `buildImportedPageData()` сбрасывает
+статус, даты публикации, историю и preview-токен, неизвестный шаблон заменяет
+на `full-width`. Сохранение идёт по контракту ядра: `page_data_before_save` →
+`page_before_save` → `savePageData()` → `clearPageCacheById()` → `page_saved`
+(`$oldPage = null`). Возвращает `['success' => string, 'error' => string, 'id' => string]`.
 
 ---
 
@@ -1522,14 +1556,63 @@ mediaImageSrc('data:image/png;base64,...'); // без изменений
 
 ---
 
+#### `mediaResponsiveWidths(): array`
+
+Возвращает ширины респонсивных WebP-версий: `[320, 640, 1024]`. Список
+согласован с плагином «Медиа (WebP)»: рядом с оригиналом создаются файлы
+`photo-320.webp`, `photo-640.webp` и `photo-1024.webp`. Версия 1024 px для
+jpg/png создаётся, только если полного `photo.webp` нет; для нативных
+`.webp` — только версии меньше исходной ширины.
+
+```php
+mediaResponsiveWidths(); // [320, 640, 1024]
+```
+
+---
+
+#### `mediaSrcsetAttrs(string $url, string $sizes = '100vw'): string`
+
+Возвращает строку с атрибутами `srcset` и `sizes` для `<img>`. Кандидаты
+берутся только из **существующих** файлов: респонсивные версии из
+`mediaResponsiveWidths()` и полный файл из `mediaImageSrc()`. Ширина полного
+файла читается через `getimagesize()` и кешируется в памяти. Если ни одной
+версии нет — возвращает пустую строку, и разметка модуля не меняется.
+
+```php
+mediaSrcsetAttrs('images/photo.jpg', '(max-width: 640px) 100vw, 50vw');
+// srcset="images/photo-320.webp 320w, images/photo-640.webp 640w, images/photo-1024.webp 1024w, images/photo.webp 1280w" sizes="(max-width: 640px) 100vw, 50vw "
+mediaSrcsetAttrs('images/logo.svg');        // ''
+mediaSrcsetAttrs('https://cdn.com/a.jpg');  // ''
+```
+
+**Пропускает:** `data:`, `http(s)://`, `//`, пути с `..`, форматы кроме
+`jpg`/`jpeg`/`png`/`webp`. Не создаёт версии шире оригинала (без апскейла).
+Для `.webp`-оригиналов полным кандидатом остаётся сам `.webp`. Если версия
+в полную ширину jpg/png (`photo-1024.webp` при исходнике 1024 px) уже есть,
+она заменяет полный jpg-кандидат — в `srcset` не попадают два URL с
+одинаковым `1024w`.
+
+**Использование:**
+```php
+<img src="<?php echo e(mediaImageSrc($url)); ?>" <?php echo mediaLazyAttrs(); ?><?php echo mediaSrcsetAttrs($url, '100vw'); ?>alt="...">
+```
+
+**Примечание:** функции только **читают** наличие файлов. Версии создаются
+плагином «Медиа (WebP)» (см. `PLUGINS.md`).
+
+---
+
 ### Медиа (WebP)
 
-Конвертация, статистика и массовая переработка изображений — в плагине
-`media-optimization` (`config/plugins/media-optimization/`). Внутренние
-функции плагина (`getImageFiles()`, `isWebpSupported()`, `convertToWebp()`,
+Конвертация, статистика, респонсив-версии и массовая переработка
+изображений — в плагине `media-optimization`
+(`config/plugins/media-optimization/`). Внутренние функции плагина
+(`getImageFiles()`, `isWebpSupported()`, `convertToWebp()`,
 `getWebpStats()`, `deleteAllWebp()`, `countImagesWithoutWebp()`,
-`convertExistingImagesStep()` и обработчики) не входят в публичный API ядра.
-Ядро оставляет только `mediaImageSrc()` и `mediaLazyAttrs()` — см. выше.
+`processImageWebp()`, `convertExistingImagesBatch()` и обработчики) не входят
+в публичный API ядра. Ядро оставляет только `mediaImageSrc()`,
+`mediaLazyAttrs()`, `mediaResponsiveWidths()` и `mediaSrcsetAttrs()` —
+см. выше.
 
 ---
 

@@ -623,6 +623,31 @@
         }
     };
 
+    // ===== ВОЗВРАТ К ОТКРЫТОЙ СЕКЦИИ ПОСЛЕ СОХРАНЕНИЯ =====
+    // Перед отправкой формы запоминаем раскрытый аккордеон в return_url:
+    // после редиректа openSectionFromHash() снова откроет его и прокрутит.
+    function initSettingsReturnSection() {
+        var form = document.querySelector('form[data-save-guard]');
+        var returnInput = document.getElementById('settings-return-url');
+        if (!form || !returnInput) {
+            return;
+        }
+
+        form.addEventListener('submit', function() {
+            var openContent = document.querySelector('#config-sections .section-content:not(.hidden)');
+            var anchor = openContent ? openContent.closest('.settings-section-anchor') : null;
+            var match = anchor && anchor.id ? /^section-([a-z0-9_-]+)$/i.exec(anchor.id) : null;
+            var target = match
+                ? 'index.php?tab=config_vars#section-' + match[1]
+                : 'index.php?tab=config_vars';
+
+            returnInput.value = target;
+            // На случай ошибки валидации (ответ без редиректа) якорь
+            // сохраняется в адресной строке и секция тоже остаётся открытой.
+            form.action = target;
+        });
+    }
+
     // ===== ОТКРЫТИЕ СЕКЦИИ ИЗ ПОИСКА ПО АДМИНКЕ =====
     // Ссылка вида ?tab=config_vars#section-cache раскрывает нужный аккордеон.
     function openSectionFromHash() {
@@ -659,6 +684,7 @@
             initColorPickers();
             initMinifyStatsVisibility();
             initMinifyExceptions();
+            initSettingsReturnSection();
             openSectionFromHash();
         });
     } else {
@@ -667,6 +693,7 @@
         initColorPickers();
         initMinifyStatsVisibility();
         initMinifyExceptions();
+        initSettingsReturnSection();
         openSectionFromHash();
     }
 

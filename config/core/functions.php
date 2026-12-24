@@ -351,6 +351,126 @@ function mediaImageSrc(string $url): string {
 }
 
 /**
+ * Возвращает ширины респонсивных WebP-версий изображений.
+ *
+ * Список согласован с плагином «Медиа (WebP)»: рядом с оригиналом
+ * создаются файлы вида `photo-320.webp`, `photo-640.webp` и
+ * `photo-1024.webp`.
+ *
+ * @return int[] Ширины в пикселях по возрастанию
+ */
+function mediaResponsiveWidths(): array {
+    return [320, 640, 1024];
+}
+
+/**
+ * Возвращает строку с атрибутами srcset и sizes для <img>.
+ *
+ * Кандидаты берутся из уже существующих файлов: респонсивные версии
+ * из mediaResponsiveWidths() и полный файл из mediaImageSrc().
+ * Если версия в полную ширину оригинала уже есть (например,
+ * `photo-1024.webp` для `photo.jpg` 1024 px), полный файл не дублируется.
+ * Если респонсивных версий нет, возвращает пустую строку — разметка
+ * модуля не меняется.
+ *
+ * @param string $url   Исходный путь к изображению (например, 'images/photo.jpg')
+ * @param string $sizes Значение атрибута sizes (например, '100vw')
+ * @return string 'srcset="..." sizes="..." ' или ''
+ */
+function mediaSrcsetAttrs(string $url, string $sizes = '100vw'): string {
+    static $cache = [];
+
+    $url = trim($url);
+    $sizes = trim($sizes);
+    if ($url === '' || $sizes === '') {
+        return '';
+    }
+
+    $cacheKey = $url . "\0" . $sizes;
+    if (array_key_exists($cacheKey, $cache)) {
+        return $cache[$cacheKey];
+    }
+
+    // Внешние URL и data: не трогаем
+    if (preg_match('#^(data:|https?:|//)#i', $url)) {
+        return $cache[$cacheKey] = '';
+    }
+
+    // Только локальные растровые форматы, для которых бывают .webp-версии
+    if (!preg_match('#\.(jpe?g|png|webp)$#i', $url)) {
+        return $cache[$cacheKey] = '';
+    }
+
+    $relative = ltrim(str_replace('\\', '/', $url), '/');
+    if ($relative === '' || strpos($relative, "\0") !== false) {
+        return $cache[$cacheKey] = '';
+    }
+    foreach (explode('/', $relative) as $segment) {
+        if ($segment === '..') {
+            return $cache[$cacheKey] = '';
+        }
+    }
+
+    // Полный вариант — то, что подставил бы mediaImageSrc()
+    $fullUrl = mediaImageSrc($url);
+    $fullAbs = APP_ROOT . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, ltrim(str_replace('\\', '/', $fullUrl), '/'));
+    if (!is_file($fullAbs)) {
+        return $cache[$cacheKey] = '';
+    }
+
+    $fullSize = @getimagesize($fullAbs);
+    if (!is_array($fullSize) || empty($fullSize[0])) {
+        return $cache[$cacheKey] = '';
+    }
+    $fullWidth = (int)$fullSize[0];
+
+    $baseUrl = (string)preg_replace('#\.(jpe?g|png|webp)$#i', '', $url);
+    $baseRelative = (string)preg_replace('#\.(jpe?g|png|webp)$#i', '', $relative);
+
+    $widths = mediaResponsiveWidths();
+    sort($widths);
+
+    $candidates = [];
+    $seenWidths = [];
+    foreach ($widths as $width) {
+        $width = (int)$width;
+        if ($width <= 0 || $width > $fullWidth || isset($seenWidths[$width])) {
+            continue;
+        }
+
+        $variantUrl = $baseUrl . '-' . $width . '.webp';
+        $variantAbs = APP_ROOT . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $baseRelative . '-' . $width . '.webp');
+        if (!is_file($variantAbs)) {
+            continue;
+        }
+
+        $candidates[] = [
+            'url'   => $variantUrl,
+            'width' => $width,
+        ];
+        $seenWidths[$width] = true;
+    }
+
+    if (empty($candidates)) {
+        return $cache[$cacheKey] = '';
+    }
+
+    if (!isset($seenWidths[$fullWidth])) {
+        $candidates[] = [
+            'url'   => $fullUrl,
+            'width' => $fullWidth,
+        ];
+    }
+
+    $parts = [];
+    foreach ($candidates as $candidate) {
+        $parts[] = $candidate['url'] . ' ' . $candidate['width'] . 'w';
+    }
+
+    return $cache[$cacheKey] = 'srcset="' . e(implode(', ', $parts)) . '" sizes="' . e($sizes) . '" ';
+}
+
+/**
  * Возвращает "чистый" текст без HTML-тегов (для alt, title и т.д.)
  *
  * @return string
@@ -598,12 +718,24 @@ function getPagesList(): array {
  * @param string $search    Поиск по заголовку, slug и ID
  * @param string $sort      Сортировка: date (по дате изменения), title (по заголовку), status (по статусу)
  * @param string $order     Направление: asc или desc; пусто — по дате desc, остальные asc
- * @return array ['pages' => [...], 'total' => int, 'page' => int, 'totalPages' => int]
+ * @return array ['pages' => [...], 'total' => int, 'page' => int, 'totalPages' => int, 'statusCounts' => array]
  */
 function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status = '', string $search = '', string $sort = 'date', string $order = ''): array {
     $pagesDir = DATA_DIR . 'pages/';
     if (!is_dir($pagesDir)) {
-        return ['pages' => [], 'total' => 0, 'page' => 1, 'totalPages' => 0];
+        return [
+            'pages' => [],
+            'total' => 0,
+            'page' => 1,
+            'totalPages' => 0,
+            'statusCounts' => [
+                'all'       => 0,
+                'published' => 0,
+                'draft'     => 0,
+                'scheduled' => 0,
+                'archived'  => 0,
+            ],
+        ];
     }
 
     $allowedStatuses = ['draft', 'scheduled', 'published', 'archived'];
@@ -630,6 +762,14 @@ function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status 
 
     // Читаем все страницы: фильтр по статусу и поиску должен работать
     // до пагинации, иначе счётчики и страницы разъедутся.
+    // Заодно считаем статусы всех страниц — список не читает файлы повторно.
+    $statusCounts = [
+        'all'       => 0,
+        'published' => 0,
+        'draft'     => 0,
+        'scheduled' => 0,
+        'archived'  => 0,
+    ];
     $filtered = [];
     foreach ($files as $file) {
         $pageData = _jsonToArray($file);
@@ -638,6 +778,10 @@ function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status 
         }
 
         $pageStatus = (string)($pageData['status'] ?? 'draft');
+        $countStatus = isset($statusCounts[$pageStatus]) ? $pageStatus : 'draft';
+        $statusCounts['all']++;
+        $statusCounts[$countStatus]++;
+
         if ($status !== '' && $pageStatus !== $status) {
             continue;
         }
@@ -718,6 +862,7 @@ function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status 
             'slug' => $pageData['slug'] ?? $pageData['id'],
             'template' => $pageData['template'] ?? 'full-width',
             'status' => $pageData['status'] ?? 'draft',
+            'mtime' => (int)$item['mtime'],
         ];
     }
 
@@ -726,6 +871,7 @@ function getPagesListPaginated(int $page = 1, int $perPage = 25, string $status 
         'total' => $total,
         'page' => $page,
         'totalPages' => $totalPages,
+        'statusCounts' => $statusCounts,
     ];
 }
 

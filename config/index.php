@@ -354,7 +354,7 @@ if ($isAuth) {
             </aside>
 
             <!-- ПРАВАЯ РАБОЧАЯ ОБЛАСТЬ КОНТЕНТА -->
-            <main class="flex-1 p-6 md:p-10 max-w-full overflow-hidden">
+            <main class="flex-1 p-6 md:p-10 max-w-full <?php echo $currentTab === 'pages' ? 'overflow-x-clip' : 'overflow-hidden'; ?>">
                 <div class="bg-white p-6 md:p-10 rounded-[2.5rem] shadow-[0_10px_40px_rgb(0,0,0,0.01)] border border-slate-100 min-h-[450px]">
                     
                     <?php echo renderFlash(); ?>

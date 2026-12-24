@@ -67,13 +67,12 @@ if ($explicitOrder !== '') {
 $sortIsCustom = ($sort !== 'date' || $sortOrder !== 'desc');
 $orderIsCustom = ($sortOrder !== $defaultSortOrder);
 
-$statusCounts = getPagesStatusCounts();
-
 $paginated = getPagesListPaginated($currentPage, $perPage, $statusFilter, $searchQuery, $sort, $sortOrder);
 $pagesList = $paginated['pages'];
 $totalPages = $paginated['totalPages'];
 $totalPagesCount = $paginated['total'];
 $currentPage = $paginated['page'];
+$statusCounts = $paginated['statusCounts'];
 $trashEnabled = isTrashEnabled();
 
 // Ссылка на список с сохранением фильтров
@@ -104,6 +103,13 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
     </div>
 
     <div class="flex flex-row gap-2 w-full lg:w-auto">
+        <button type="button" data-page-import-open
+                class="w-11 h-11 lg:w-auto lg:h-auto px-0 lg:px-4 py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-all flex items-center justify-center gap-2 text-sm whitespace-nowrap cursor-pointer shrink-0"
+                title="Импортировать страницу из JSON" aria-label="Импортировать страницу из JSON">
+            <span class="icon-upload text-base"></span>
+            <span class="hidden lg:inline">Импорт</span>
+        </button>
+
         <?php if ($trashEnabled): ?>
             <?php do_action('trash_button', 'page', '?tab=pages'); ?>
         <?php endif; ?>
@@ -131,7 +137,7 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
 <?php echo renderFlash(); ?>
 
 <!-- ФИЛЬТРЫ, ПОИСК И МАССОВЫЕ ДЕЙСТВИЯ -->
-<div class="mb-5 space-y-3">
+<div id="js-pages-filter-bar" class="lg:sticky lg:top-20 lg:z-30 lg:bg-white/95 lg:backdrop-blur-sm py-3 mb-2 space-y-3 border-b border-slate-100">
     <form method="GET" action="index.php" class="flex flex-col sm:flex-row gap-2">
         <input type="hidden" name="tab" value="pages">
         <?php if ($statusFilter !== ''): ?>
@@ -269,21 +275,22 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
             <?php endif; ?>
         </div>
     <?php else: ?>
-        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-clip">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider bg-slate-50">
-                        <th class="py-4 px-4 w-10">
+                        <th class="js-pages-sticky-th sticky top-20 z-20 bg-slate-50 py-4 px-4 w-10">
                             <input type="checkbox" id="js-pages-select-all"
                                    class="w-4 h-4 rounded border-slate-300 text-[var(--primary-color)] focus:ring-[var(--primary-color)] cursor-pointer"
                                    title="Выбрать все страницы на странице">
                         </th>
-                        <th class="py-4 px-4">ID</th>
-                        <th class="py-4">Заголовок</th>
-                        <th class="py-4">ЧПУ (Slug)</th>
-                        <th class="py-4">Шаблон</th>
-                        <th class="py-4">Статус</th>
-                        <th class="py-4 text-right pr-4">Действия</th>
+                        <th class="js-pages-sticky-th sticky top-20 z-20 bg-slate-50 py-4 px-4">ID</th>
+                        <th class="js-pages-sticky-th sticky top-20 z-20 bg-slate-50 py-4">Заголовок</th>
+                        <th class="js-pages-sticky-th sticky top-20 z-20 bg-slate-50 py-4">ЧПУ (Slug)</th>
+                        <th class="js-pages-sticky-th sticky top-20 z-20 bg-slate-50 py-4">Шаблон</th>
+                        <th class="js-pages-sticky-th sticky top-20 z-20 bg-slate-50 py-4">Статус</th>
+                        <th class="js-pages-sticky-th sticky top-20 z-20 bg-slate-50 py-4">Изменена</th>
+                        <th class="js-pages-sticky-th sticky top-20 z-20 bg-slate-50 py-4 text-right pr-4">Действия</th>
                     </tr>
                 </thead>
                 <tbody class="text-sm text-slate-700">
@@ -324,40 +331,47 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                                     <?php echo e($badge['label']); ?>
                                 </span>
                             </td>
-                            <td class="py-3 text-right px-4">
-                                <div class="flex items-center justify-end gap-1.5">
-                                    <a href="?tab=pages&action=edit&id=<?php echo e($page['id']); ?>" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all" title="Редактировать">
+                            <td class="py-3 text-xs text-slate-500 whitespace-nowrap">
+                                <?php echo e(date('d.m.Y H:i', (int)$page['mtime'])); ?>
+                            </td>
+                            <td class="py-3 text-right px-3">
+                                <div class="flex items-center justify-end gap-1">
+                                    <a href="?tab=pages&action=edit&id=<?php echo e($page['id']); ?>" class="w-7 h-7 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all" title="Редактировать">
                                         <span class="icon-edit text-sm"></span>
                                     </a>
 
                                     <?php if ($isFrontVisible): ?>
-                                        <a href="<?php echo e($frontUrl); ?>" target="_blank" rel="noopener" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all" title="Открыть на сайте">
+                                        <a href="<?php echo e($frontUrl); ?>" target="_blank" rel="noopener" class="w-7 h-7 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all" title="Открыть на сайте">
                                             <span class="icon-eye text-sm"></span>
                                         </a>
                                     <?php else: ?>
-                                        <span class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-100 text-slate-300 bg-slate-50 cursor-not-allowed" title="Не опубликована — на сайте недоступна" aria-label="Не опубликована — на сайте недоступна">
+                                        <span class="w-7 h-7 rounded-lg flex items-center justify-center border border-slate-100 text-slate-300 bg-slate-50 cursor-not-allowed" title="Не опубликована — на сайте недоступна" aria-label="Не опубликована — на сайте недоступна">
                                             <span class="icon-eye-off text-sm"></span>
                                         </span>
                                     <?php endif; ?>
 
-                                    <button type="button" class="js-copy-page-url w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all cursor-pointer" data-url="<?php echo e($frontUrl); ?>" title="Скопировать ссылку">
+                                    <button type="button" class="js-copy-page-url w-7 h-7 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all cursor-pointer" data-url="<?php echo e($frontUrl); ?>" title="Скопировать ссылку">
                                         <span class="icon-link text-sm"></span>
                                     </button>
 
-                                    <form id="page-actions-<?php echo e($page['id']); ?>" method="POST" action="index.php?tab=pages" class="flex items-center gap-1.5">
+                                    <form id="page-actions-<?php echo e($page['id']); ?>" method="POST" action="index.php?tab=pages" class="flex items-center gap-1">
                                         <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
                                         <input type="hidden" name="id" value="<?php echo e($page['id']); ?>">
 
-                                        <button type="submit" name="page_clone" value="1" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all cursor-pointer" title="Клонировать" onclick="return confirm('Клонировать страницу &quot;<?php echo e($page['title']); ?>&quot;?')">
+                                        <button type="submit" name="export_page" value="1" class="w-7 h-7 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all cursor-pointer" title="Экспортировать в JSON" aria-label="Экспортировать страницу в JSON">
+                                            <span class="icon-download text-sm"></span>
+                                        </button>
+
+                                        <button type="submit" name="page_clone" value="1" class="w-7 h-7 rounded-lg flex items-center justify-center border border-slate-200 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 transition-all cursor-pointer" title="Клонировать" onclick="return confirm('Клонировать страницу &quot;<?php echo e($page['title']); ?>&quot;?')">
                                             <span class="icon-copy text-sm"></span>
                                         </button>
 
                                         <?php if (!$isHome): ?>
-                                            <button type="submit" name="page_delete" value="1" class="w-8 h-8 rounded-lg flex items-center justify-center border border-rose-100 text-rose-500 hover:text-rose-800 bg-white hover:bg-rose-50 transition-all cursor-pointer" title="Удалить" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('page', $page['title']))); ?>">
+                                            <button type="submit" name="page_delete" value="1" class="w-7 h-7 rounded-lg flex items-center justify-center border border-rose-100 text-rose-500 hover:text-rose-800 bg-white hover:bg-rose-50 transition-all cursor-pointer" title="Удалить" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('page', $page['title']))); ?>">
                                                 <span class="icon-trash-2 text-sm"></span>
                                             </button>
                                         <?php else: ?>
-                                            <button type="button" class="w-8 h-8 rounded-lg flex items-center justify-center border border-slate-200 text-slate-400 bg-slate-50 cursor-not-allowed opacity-40" title="Главную страницу нельзя удалить" disabled>
+                                            <button type="button" class="w-7 h-7 rounded-lg flex items-center justify-center border border-slate-200 text-slate-400 bg-slate-50 cursor-not-allowed opacity-40" title="Главную страницу нельзя удалить" disabled>
                                                 <span class="icon-trash-2 text-sm"></span>
                                             </button>
                                         <?php endif; ?>
@@ -428,6 +442,10 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                         <span class="block text-[9px] uppercase tracking-wider text-slate-400 font-semibold mb-0.5">Шаблон</span>
                         <span class="font-medium text-slate-700"><?php echo e($page['template'] ?? 'full-width'); ?></span>
                     </div>
+                    <div class="col-span-2">
+                        <span class="block text-[9px] uppercase tracking-wider text-slate-400 font-semibold mb-0.5">Изменена</span>
+                        <span class="font-medium text-slate-700"><?php echo e(date('d.m.Y H:i', (int)$page['mtime'])); ?></span>
+                    </div>
                 </div>
 
                 <div class="flex flex-col gap-2 pt-2 border-t border-slate-100">
@@ -451,25 +469,29 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
                             <span class="icon-edit text-xs"></span> Редактировать
                         </a>
 
-                        <form id="page-actions-mobile-<?php echo e($page['id']); ?>" method="POST" action="index.php?tab=pages" class="flex items-center gap-2 flex-1">
-                            <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
-                            <input type="hidden" name="id" value="<?php echo e($page['id']); ?>">
-
-                            <button type="submit" name="page_clone" value="1" class="flex-1 h-10 bg-white border border-slate-200 text-slate-600 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-slate-50" onclick="return confirm('Клонировать страницу &quot;<?php echo e($page['title']); ?>&quot;?')">
-                                <span class="icon-copy text-xs"></span> Клонировать
-                            </button>
-
-                            <?php if (!$isHome): ?>
-                                <button type="submit" name="page_delete" value="1" class="w-10 h-10 flex-shrink-0 bg-white border border-rose-100 text-rose-500 rounded-lg flex items-center justify-center transition-all cursor-pointer hover:bg-rose-50" title="Удалить" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('page', $page['title']))); ?>">
-                                    <span class="icon-trash-2 text-sm"></span>
-                                </button>
-                            <?php else: ?>
-                                <button type="button" class="w-10 h-10 flex-shrink-0 bg-white border border-slate-200 text-slate-400 rounded-lg flex items-center justify-center cursor-not-allowed opacity-40" disabled title="Главную страницу нельзя удалить">
-                                    <span class="icon-trash-2 text-sm"></span>
-                                </button>
-                            <?php endif; ?>
-                        </form>
+                        <button type="submit" form="page-actions-mobile-<?php echo e($page['id']); ?>" name="page_clone" value="1" class="flex-1 h-10 bg-white border border-slate-200 text-slate-600 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-slate-50" onclick="return confirm('Клонировать страницу &quot;<?php echo e($page['title']); ?>&quot;?')">
+                            <span class="icon-copy text-xs"></span> Клонировать
+                        </button>
                     </div>
+
+                    <form id="page-actions-mobile-<?php echo e($page['id']); ?>" method="POST" action="index.php?tab=pages" class="flex items-center gap-2">
+                        <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
+                        <input type="hidden" name="id" value="<?php echo e($page['id']); ?>">
+
+                        <button type="submit" name="export_page" value="1" class="flex-1 h-10 bg-white border border-slate-200 text-slate-600 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-slate-50" title="Экспортировать в JSON">
+                            <span class="icon-download text-xs"></span> Экспорт
+                        </button>
+
+                        <?php if (!$isHome): ?>
+                            <button type="submit" name="page_delete" value="1" class="flex-1 h-10 bg-white border border-rose-100 text-rose-500 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer hover:bg-rose-50" onclick="<?php echo e(confirmOnclick(getDeleteConfirmMessage('page', $page['title']))); ?>">
+                                <span class="icon-trash-2 text-xs"></span> Удалить
+                            </button>
+                        <?php else: ?>
+                            <button type="button" class="flex-1 h-10 bg-slate-50 border border-slate-100 text-slate-300 rounded-lg text-xs font-bold flex items-center justify-center gap-1 cursor-not-allowed opacity-60" disabled title="Главную страницу нельзя удалить">
+                                <span class="icon-trash-2 text-xs"></span> Удалить
+                            </button>
+                        <?php endif; ?>
+                    </form>
                 </div>
             </div>
         <?php endforeach; ?>
@@ -564,6 +586,58 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
         
     </div>
 <?php endif; ?>
+
+<!-- Модалка импорта страницы -->
+<div id="page-import-modal" class="modal-backdrop-fixed" role="dialog" aria-modal="true" aria-labelledby="page-import-title">
+    <div class="modal-content-card flex flex-col" style="max-width: 560px; max-height: 90vh;">
+        <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 flex-shrink-0">
+            <div>
+                <h3 id="page-import-title" class="text-base font-bold text-slate-800">Импорт страницы</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Файл JSON, экспортированный из AlPin CMS</p>
+            </div>
+            <button type="button" data-page-import-close class="w-10 h-10 flex items-center justify-center bg-white border border-slate-200 text-slate-400 rounded-lg hover:text-slate-600 transition-all cursor-pointer" aria-label="Закрыть">
+                <span class="icon-x text-xl"></span>
+            </button>
+        </div>
+
+        <form id="page-import-form" method="POST" action="index.php?tab=pages" enctype="multipart/form-data" class="flex flex-col flex-1 min-h-0">
+            <input type="hidden" name="csrf_token" value="<?php echo e($token); ?>">
+            <input type="hidden" name="import_page" value="1">
+
+            <div class="p-4 overflow-y-auto flex-1 min-h-0 space-y-4">
+                <label id="page-import-drop" class="block border-2 border-dashed border-slate-300 rounded-xl p-6 text-center cursor-pointer hover:border-[var(--primary-color)] transition-all">
+                    <input type="file" name="page_file" id="page-import-file" accept=".json,application/json" class="sr-only">
+
+                    <span id="page-import-drop-empty" class="block">
+                        <span class="icon-upload-cloud text-3xl text-slate-300 block mb-2"></span>
+                        <span class="block text-sm font-medium text-slate-600">Выберите JSON-файл страницы</span>
+                        <span class="block text-xs text-slate-400 mt-1">или перетащите его сюда — до 2 МБ</span>
+                    </span>
+
+                    <span id="page-import-file-info" class="hidden">
+                        <span class="icon-file-text text-2xl text-emerald-500 block mb-1"></span>
+                        <span id="page-import-file-name" class="block text-sm font-semibold text-slate-700 break-all"></span>
+                        <span id="page-import-file-size" class="block text-xs text-slate-400 mt-0.5"></span>
+                    </span>
+                </label>
+
+                <div id="page-import-error" class="hidden p-3 text-xs font-semibold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl" role="alert"></div>
+
+                <div class="p-3 bg-slate-50 border border-slate-100 rounded-xl text-xs text-slate-500 leading-relaxed">
+                    <p><strong class="text-slate-700">Страница будет создана как черновик</strong> с новым ЧПУ — существующие страницы не изменятся.</p>
+                    <p class="mt-1">Все используемые модули должны быть установлены. История изменений и ссылки предпросмотра не переносятся.</p>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 flex justify-end gap-2 flex-shrink-0">
+                <button type="button" data-page-import-close class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition cursor-pointer">Отмена</button>
+                <button type="submit" id="page-import-submit" class="px-4 py-2 bg-[var(--primary-color)] text-white font-bold rounded-xl hover:bg-[var(--primary-dark)] transition shadow-lg shadow-[var(--primary-color)]/20 cursor-pointer">
+                    <span class="icon-upload-cloud mr-2"></span> Импортировать
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <script>
 (function () {
@@ -864,6 +938,32 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
         }
     }
 
+    // Закреплённые фильтры и шапка таблицы: шапка таблицы становится
+    // сразу под панелью фильтров, а её отступ зависит от высоты админ-хедера.
+    var pagesFilterBar = document.getElementById('js-pages-filter-bar');
+    var adminHeader = document.querySelector('header');
+    var pagesStickyThs = document.querySelectorAll('.js-pages-sticky-th');
+
+    function updatePagesStickyOffsets() {
+        var headerHeight = adminHeader ? adminHeader.offsetHeight : 80;
+        var filterHeight = pagesFilterBar ? pagesFilterBar.offsetHeight : 0;
+
+        if (pagesFilterBar) {
+            pagesFilterBar.style.top = headerHeight + 'px';
+        }
+        for (var i = 0; i < pagesStickyThs.length; i++) {
+            pagesStickyThs[i].style.top = (headerHeight + filterHeight) + 'px';
+        }
+    }
+
+    function initPagesStickyOffsets() {
+        updatePagesStickyOffsets();
+        window.addEventListener('resize', updatePagesStickyOffsets);
+        if (pagesFilterBar && 'ResizeObserver' in window) {
+            new ResizeObserver(updatePagesStickyOffsets).observe(pagesFilterBar);
+        }
+    }
+
     function initPagesSort() {
         if (!pagesSortSelect) {
             return;
@@ -945,11 +1045,223 @@ $isFiltered = ($statusFilter !== '' || $searchQuery !== '');
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', function () {
             initPagesSort();
+            initPagesStickyOffsets();
             updateBulkBar();
         });
     } else {
         initPagesSort();
+        initPagesStickyOffsets();
         updateBulkBar();
+    }
+})();
+</script>
+
+<script>
+(function () {
+    'use strict';
+
+    var modal = document.getElementById('page-import-modal');
+    if (!modal) {
+        return;
+    }
+
+    var form = document.getElementById('page-import-form');
+    var fileInput = document.getElementById('page-import-file');
+    var dropZone = document.getElementById('page-import-drop');
+    var emptyInfo = document.getElementById('page-import-drop-empty');
+    var fileInfo = document.getElementById('page-import-file-info');
+    var fileName = document.getElementById('page-import-file-name');
+    var fileSize = document.getElementById('page-import-file-size');
+    var errorBox = document.getElementById('page-import-error');
+    var maxSize = 2 * 1024 * 1024;
+    var lastTrigger = null;
+
+    function formatSize(bytes) {
+        if (bytes === 0) {
+            return '0 Б';
+        }
+        var units = ['Б', 'КБ', 'МБ', 'ГБ'];
+        var index = Math.floor(Math.log(bytes) / Math.log(1024));
+        var value = bytes / Math.pow(1024, index);
+        return value.toFixed(index === 0 ? 0 : 1) + ' ' + units[index];
+    }
+
+    function showError(message) {
+        if (!errorBox) {
+            return;
+        }
+        errorBox.textContent = message;
+        errorBox.classList.remove('hidden');
+    }
+
+    function clearError() {
+        if (!errorBox) {
+            return;
+        }
+        errorBox.textContent = '';
+        errorBox.classList.add('hidden');
+    }
+
+    function validateFile(file) {
+        if (!file) {
+            return 'Файл страницы не выбран.';
+        }
+        if (!/\.json$/i.test(String(file.name || ''))) {
+            return 'Файл должен быть в формате JSON (.json).';
+        }
+        if (file.size > maxSize) {
+            return 'Файл слишком большой: максимум 2 МБ.';
+        }
+        return '';
+    }
+
+    function showEmptyState() {
+        if (emptyInfo) {
+            emptyInfo.classList.remove('hidden');
+        }
+        if (fileInfo) {
+            fileInfo.classList.add('hidden');
+        }
+    }
+
+    function showSelectedFile() {
+        var file = fileInput && fileInput.files && fileInput.files[0];
+        if (!file) {
+            showEmptyState();
+            return;
+        }
+
+        var error = validateFile(file);
+        if (error) {
+            showError(error);
+            fileInput.value = '';
+            showEmptyState();
+            return;
+        }
+
+        clearError();
+        if (fileName) {
+            fileName.textContent = file.name;
+        }
+        if (fileSize) {
+            fileSize.textContent = formatSize(file.size);
+        }
+        if (emptyInfo) {
+            emptyInfo.classList.add('hidden');
+        }
+        if (fileInfo) {
+            fileInfo.classList.remove('hidden');
+        }
+    }
+
+    function resetForm() {
+        if (form) {
+            form.reset();
+        }
+        clearError();
+        showEmptyState();
+        if (dropZone) {
+            dropZone.classList.remove('border-[var(--primary-color)]', 'bg-emerald-50/30');
+        }
+    }
+
+    function openModal(trigger) {
+        lastTrigger = trigger || null;
+        resetForm();
+        modal.classList.add('active');
+        var closeButton = modal.querySelector('[data-page-import-close]');
+        if (closeButton) {
+            closeButton.focus();
+        }
+    }
+
+    function closeModal() {
+        modal.classList.remove('active');
+        resetForm();
+        if (lastTrigger && typeof lastTrigger.focus === 'function') {
+            lastTrigger.focus();
+        }
+        lastTrigger = null;
+    }
+
+    document.addEventListener('click', function (event) {
+        var target = event.target;
+        if (!target) {
+            return;
+        }
+
+        var openButton = target.closest ? target.closest('[data-page-import-open]') : null;
+        if (openButton) {
+            event.preventDefault();
+            openModal(openButton);
+            return;
+        }
+
+        if (target.closest && target.closest('[data-page-import-close]')) {
+            event.preventDefault();
+            closeModal();
+            return;
+        }
+
+        if (target === modal) {
+            closeModal();
+        }
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && modal.classList.contains('active')) {
+            event.preventDefault();
+            closeModal();
+        }
+    });
+
+    if (fileInput) {
+        fileInput.addEventListener('change', function () {
+            clearError();
+            showSelectedFile();
+        });
+    }
+
+    if (dropZone && fileInput) {
+        ['dragenter', 'dragover'].forEach(function (eventName) {
+            dropZone.addEventListener(eventName, function (event) {
+                event.preventDefault();
+                dropZone.classList.add('border-[var(--primary-color)]', 'bg-emerald-50/30');
+            });
+        });
+
+        dropZone.addEventListener('dragleave', function (event) {
+            if (!dropZone.contains(event.relatedTarget)) {
+                dropZone.classList.remove('border-[var(--primary-color)]', 'bg-emerald-50/30');
+            }
+        });
+
+        dropZone.addEventListener('drop', function (event) {
+            event.preventDefault();
+            dropZone.classList.remove('border-[var(--primary-color)]', 'bg-emerald-50/30');
+            var files = event.dataTransfer && event.dataTransfer.files;
+            if (!files || !files.length) {
+                return;
+            }
+            try {
+                fileInput.files = files;
+                clearError();
+                showSelectedFile();
+            } catch (e) {
+                showError('Не удалось выбрать файл перетаскиванием. Нажмите на область и выберите файл вручную.');
+            }
+        });
+    }
+
+    if (form) {
+        form.addEventListener('submit', function (event) {
+            var file = fileInput && fileInput.files && fileInput.files[0];
+            var error = validateFile(file);
+            if (error) {
+                event.preventDefault();
+                showError(error);
+            }
+        });
     }
 })();
 </script>

@@ -2,6 +2,8 @@
  * Медиа-модалка
  */
 (function() {
+    'use strict';
+
     /**
      * Экранирует HTML-спецсимволы для безопасной вставки в innerHTML.
      * @param {*} text Значение для экранирования
@@ -19,6 +21,7 @@
 
     let activeInputTarget = null;
     let urlUploadInProgress = false;
+    let deviceUploadInProgress = false;
 
     function openMediaModal(button, root = false) {
         const group = button.closest('.js-media-input-group');
@@ -30,6 +33,11 @@
             // data-folder уже задан в media_modal.php, не трогаем
             modal.setAttribute('data-root', root ? '1' : '0');
             modal.classList.add('active');
+            const searchInput = document.getElementById('js-media-search');
+            if (searchInput && searchInput.value !== '') {
+                searchInput.value = '';
+            }
+            updateMediaGrid();
             refreshGridDims();
         }
     }
@@ -55,6 +63,68 @@
     }
 
     /**
+     * Фильтрует плитки медиа-модалки по имени файла и обновляет счётчик.
+     */
+    function updateMediaGrid() {
+        const grid = document.getElementById('media-grid');
+        if (!grid) return;
+
+        const searchInput = document.getElementById('js-media-search');
+        const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+        const items = grid.querySelectorAll('.js-media-item');
+        let shown = 0;
+
+        for (let i = 0; i < items.length; i++) {
+            const url = (items[i].getAttribute('data-url') || '').toLowerCase();
+            const matches = query === '' || url.indexOf(query) !== -1;
+            items[i].classList.toggle('hidden', !matches);
+            if (matches) shown++;
+        }
+
+        const total = items.length;
+        const countEl = document.getElementById('js-media-count');
+        if (countEl) {
+            countEl.textContent = query !== '' ? 'Найдено: ' + shown + ' из ' + total : 'Файлов: ' + total;
+        }
+
+        const noResults = document.getElementById('js-media-no-results');
+        if (noResults) {
+            noResults.classList.toggle('hidden', !(total > 0 && shown === 0));
+        }
+    }
+
+    /**
+     * Меняет подпись кнопки «Обзор...» во время загрузки с устройства.
+     * @param {string} text Новый текст
+     */
+    function setDeviceUploadLabel(text) {
+        const label = document.getElementById('js-modal-upload-label');
+        if (label) label.textContent = text;
+    }
+
+    /**
+     * Очищает поля загрузки после успешной отправки.
+     */
+    function clearUploadInputs() {
+        const fileInput = document.getElementById('modal-file-input');
+        if (fileInput) fileInput.value = '';
+        const urlInput = document.getElementById('modal-image-url-input');
+        if (urlInput) urlInput.value = '';
+    }
+
+    /**
+     * Возвращает расширение файла из URL в верхнем регистре.
+     * @param {string} url
+     * @returns {string}
+     */
+    function getMediaFileExt(url) {
+        const clean = String(url || '').split('?')[0].split('#')[0];
+        const dot = clean.lastIndexOf('.');
+        if (dot === -1) return '';
+        return clean.slice(dot + 1).toUpperCase().slice(0, 5);
+    }
+
+    /**
      * Добавляет только что загруженное изображение в сетку модалки.
      * @param {string} url Относительный или абсолютный URL
      */
@@ -62,6 +132,7 @@
         const grid = document.getElementById('media-grid');
         const emptyMsg = document.getElementById('empty-grid-msg');
         if (emptyMsg) emptyMsg.remove();
+        if (!url) return;
 
         const newCard = document.createElement('div');
         newCard.className = "media-preview-item group js-media-item";
@@ -70,9 +141,15 @@
         // Правильный путь для превью
         const imgSrc = url.startsWith('images/') ? '../' + url : '/' + url;
         const safeImgSrc = escapeHtml(imgSrc);
+        const fileName = String(url).split('?')[0].split('#')[0].split('/').pop() || '';
+        const ext = getMediaFileExt(url);
+        const extBadge = ext
+            ? `<div class="absolute bottom-2 right-2 bg-black/70 text-white text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm">${escapeHtml(ext)}</div>`
+            : '';
 
         newCard.innerHTML = `
-            <img src="${safeImgSrc}" class="w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
+            <img src="${safeImgSrc}" alt="${escapeHtml(fileName)}" loading="lazy" decoding="async" class="w-full h-full object-contain group-hover:scale-105 transition-all duration-300">
+            ${extBadge}
             <span class="js-media-dims absolute bottom-2 left-2 hidden bg-black/70 text-white text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm"></span>
             <div class="absolute inset-0 bg-slate-900/20 opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center">
                 <span class="px-2 py-1 bg-white text-slate-800 text-[10px] font-bold rounded-lg shadow border border-slate-100">Выбрать</span>
@@ -80,21 +157,24 @@
         `;
         if (grid) { grid.insertBefore(newCard, grid.firstChild); }
         applyImageDims(newCard.querySelector('img'));
+
+        // Новая плитка должна быть видна, даже если был активен поиск.
+        const searchInput = document.getElementById('js-media-search');
+        if (searchInput && searchInput.value !== '') {
+            searchInput.value = '';
+        }
+        updateMediaGrid();
     }
 
     /**
-     * Общая обработка успешной загрузки (с устройства или по ссылке).
+     * Общая обработка успешной загрузки по ссылке.
      * @param {{url: string}} data Ответ сервера
      */
     function finishUploadSuccess(data) {
         const url = String(data.url || '');
         appendUploadedImage(url);
-        selectImageForTarget(url);
-
-        const fileInput = document.getElementById('modal-file-input');
-        if (fileInput) fileInput.value = '';
-        const urlInput = document.getElementById('modal-image-url-input');
-        if (urlInput) urlInput.value = '';
+        window.selectImageForTarget(url);
+        clearUploadInputs();
     }
 
     /**
@@ -183,13 +263,20 @@
         if (zoomModal) { zoomModal.classList.remove('active'); }
     };
 
-    uploadImageFromDevice = function(droppedFiles = null) {
+    /**
+     * Загружает одно или несколько изображений с устройства (выбор или drag & drop).
+     * @param {FileList|File[]|null} droppedFiles Файлы из drag & drop
+     */
+    function uploadImageFromDevice(droppedFiles = null) {
+        if (deviceUploadInProgress || urlUploadInProgress) return;
+
         const fileInput = document.getElementById('modal-file-input');
         const errorMsg = document.getElementById('upload-error-msg');
         const modalContainer = document.getElementById('media-modal');
 
         const filesSource = droppedFiles || (fileInput ? fileInput.files : null);
         if (!filesSource || filesSource.length === 0) return;
+        const files = Array.prototype.slice.call(filesSource);
         if (errorMsg) { errorMsg.classList.add('hidden'); }
 
         const targetFolder = modalContainer ? modalContainer.getAttribute('data-folder') : '';
@@ -197,29 +284,66 @@
         const csrfInput = document.querySelector('form input[name="csrf_token"]');
         const secureToken = csrfInput ? csrfInput.value : '';
 
-        const formData = new FormData();
-        formData.append('carousel_file', filesSource[0]);
-        formData.append('ajax_upload_carousel_img', '1');
-        formData.append('target_folder', targetFolder);
-        formData.append('upload_to_root', uploadToRoot ? '1' : '0');
-        formData.append('csrf_token', secureToken);
+        deviceUploadInProgress = true;
+        let uploadedCount = 0;
+        let lastUploadedUrl = '';
+        let firstError = '';
 
-        fetch(window.location.href, { method: 'POST', body: formData })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                finishUploadSuccess(data);
+        function finishDeviceUpload() {
+            deviceUploadInProgress = false;
+            setDeviceUploadLabel('Обзор...');
+            if (fileInput) fileInput.value = '';
+
+            if (uploadedCount > 0 && firstError === '') {
+                clearUploadInputs();
+                window.selectImageForTarget(lastUploadedUrl);
+            } else if (uploadedCount > 0) {
+                showUploadError(firstError + ' Загружено: ' + uploadedCount + ' из ' + files.length + '.');
             } else {
-                showUploadError(data.error || 'Не удалось загрузить изображение.');
+                showUploadError(firstError || 'Не удалось загрузить изображение.');
             }
-        })
-        .catch(() => {
-            showUploadError('Системная ошибка соединения.');
-        });
-    };
+        }
 
-    uploadImageFromUrl = function() {
-        if (urlUploadInProgress) return;
+        function uploadAt(index) {
+            if (index >= files.length) {
+                finishDeviceUpload();
+                return;
+            }
+
+            setDeviceUploadLabel('Загружаем ' + (index + 1) + ' из ' + files.length + '...');
+
+            const formData = new FormData();
+            formData.append('carousel_file', files[index]);
+            formData.append('ajax_upload_carousel_img', '1');
+            formData.append('target_folder', targetFolder);
+            formData.append('upload_to_root', uploadToRoot ? '1' : '0');
+            formData.append('csrf_token', secureToken);
+
+            fetch(window.location.href, { method: 'POST', body: formData })
+            .then(response => response.json())
+            .then(data => {
+                if (data && data.success && data.url) {
+                    const url = String(data.url);
+                    uploadedCount++;
+                    lastUploadedUrl = url;
+                    appendUploadedImage(url);
+                } else if (!firstError) {
+                    firstError = (data && data.error) ? String(data.error) : 'Не удалось загрузить изображение.';
+                }
+            })
+            .catch(() => {
+                if (!firstError) firstError = 'Системная ошибка соединения.';
+            })
+            .then(() => {
+                uploadAt(index + 1);
+            });
+        }
+
+        uploadAt(0);
+    }
+
+    function uploadImageFromUrl() {
+        if (urlUploadInProgress || deviceUploadInProgress) return;
 
         const urlInput = document.getElementById('modal-image-url-input');
         const urlBtn = document.getElementById('modal-image-url-btn');
@@ -286,11 +410,17 @@
             }
             if (urlInput) urlInput.disabled = false;
         });
-    };
+    }
 
-    // Делегирование кликов по плиткам медиа-модалки
+    // Делегирование кликов по плиткам медиа-модалки и закрытие по клику на фон.
     // Без DOMContentLoaded — модалка может подключаться после его срабатывания.
     document.addEventListener('click', function(e) {
+        const modal = document.getElementById('media-modal');
+        if (modal && modal.classList.contains('active') && e.target === modal) {
+            closeMediaModal();
+            return;
+        }
+
         const item = e.target.closest('.js-media-item');
         if (!item) return;
         const url = item.getAttribute('data-url');
@@ -299,13 +429,43 @@
         }
     });
 
-    // Enter в поле ссылки запускает загрузку.
+    // Поиск по имени файла в медиа-модалке.
+    document.addEventListener('input', function(e) {
+        if (e.target && e.target.id === 'js-media-search') {
+            updateMediaGrid();
+        }
+    });
+
+    // Enter в поле ссылки запускает загрузку, Escape закрывает модалку.
     document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') {
+            const zoomModal = document.getElementById('carousel-zoom-modal');
+            if (zoomModal && zoomModal.classList.contains('active')) {
+                e.preventDefault();
+                window.closeZoomModal();
+                return;
+            }
+
+            const modal = document.getElementById('media-modal');
+            if (modal && modal.classList.contains('active')) {
+                const active = document.activeElement;
+                if (active && active.id === 'js-media-search' && active.value !== '') {
+                    active.value = '';
+                    updateMediaGrid();
+                    e.preventDefault();
+                    return;
+                }
+                e.preventDefault();
+                closeMediaModal();
+            }
+            return;
+        }
+
         if (e.key !== 'Enter') return;
         const target = e.target;
         if (target && target.id === 'modal-image-url-input') {
             e.preventDefault();
-            window.uploadImageFromUrl();
+            uploadImageFromUrl();
         }
     });
 

@@ -85,6 +85,8 @@ function _register_core_log_actions(): void {
             'page_trash'        => 'Перемещение страницы в корзину',
             'page_delete'       => 'Окончательное удаление страницы',
             'page_clone'        => 'Клонирование страницы',
+            'page_export'       => 'Экспорт страницы',
+            'page_import'       => 'Импорт страницы',
             'page_set_home'     => 'Назначение главной страницы',
             'page_unset_home'   => 'Снятие пометки главной',
         ]],
