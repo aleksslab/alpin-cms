@@ -6,6 +6,21 @@
     'use strict';
 
     // ===== АККОРДЕОН =====
+    // Держим якорь страницы в соответствии с открытой секцией:
+    // после сохранения и обновления страницы откроется именно она.
+    function syncSectionHashFromAccordion() {
+        var openContent = document.querySelector('#config-sections .section-content:not(.hidden)');
+        var anchor = openContent ? openContent.closest('.settings-section-anchor') : null;
+        var match = anchor && anchor.id ? /^section-([a-z0-9_-]+)$/i.exec(anchor.id) : null;
+        var url = window.location.pathname + window.location.search + (match ? '#section-' + match[1] : '');
+
+        if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', url);
+        } else {
+            window.location.hash = match ? 'section-' + match[1] : '';
+        }
+    }
+
     window.toggleSection = function(header) {
         var currentSection = header.closest('.border');
         var currentContent = header.nextElementSibling;
@@ -31,6 +46,8 @@
             currentArrow.classList.remove('icon-chevron-right');
             currentArrow.classList.add('icon-chevron-down');
         }
+
+        syncSectionHashFromAccordion();
     };
 
     // ===== СОЦИАЛЬНЫЕ СЕТИ =====
